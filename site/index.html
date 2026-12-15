@@ -217,6 +217,54 @@ body.light .progress-track{background:#e0e7ff}
   .result-row .copy-btn{flex:1}
 }
 @media(hover:none){.primary-btn:hover,.feature:hover{transform:none;box-shadow:none}}
+
+/* Compact homepage: keep the working tools prominent and fold secondary content */
+main{padding-top:34px;padding-bottom:48px}
+.hero .eyebrow{margin-bottom:14px}
+.hero p{margin-top:14px;line-height:1.65}
+.tools-container{margin-top:26px}
+.trust{margin-top:16px;gap:16px}
+.section.compact-section{margin-top:16px}
+.compact-disclosure{background:var(--surface);border:1px solid var(--border);border-radius:15px;overflow:hidden}
+.compact-disclosure>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 19px;font-size:14px;font-weight:700;min-height:58px}
+.compact-disclosure>summary::-webkit-details-marker{display:none}
+.compact-disclosure>summary::after{content:"+";font-size:21px;line-height:1;color:#a88aff;flex-shrink:0}
+.compact-disclosure[open]>summary::after{content:"−"}
+.compact-disclosure>summary small{color:var(--muted);font-size:10px;font-weight:500;margin-left:auto;text-align:right}
+.disclosure-body{border-top:1px solid var(--border);padding:18px}
+.disclosure-intro{color:var(--muted);font-size:12px;line-height:1.6;margin:0 0 16px}
+.disclosure-body .search-box{margin-bottom:16px}
+.compact-disclosure .feature-grid{gap:12px}
+.compact-disclosure .feature{padding:18px}
+.compact-disclosure .feature-icon{margin-bottom:12px}
+.how.compact-disclosure{margin-top:16px;padding:0}
+.how.compact-disclosure .steps{margin-top:0;gap:18px}
+.how.compact-disclosure .step-number{font-size:20px}
+@media(max-width:700px){
+ main{padding:27px 14px 38px}
+ h1{font-size:clamp(34px,9vw,52px);line-height:1.06}
+ .hero .eyebrow{margin-bottom:11px;padding:7px 11px}
+ .hero p{font-size:12px;margin-top:10px}
+ .tools-container{margin-top:22px}
+ .tool-panel{padding:19px 12px}
+ .trust{margin-top:13px;gap:10px}
+ .trust span{font-size:9px}
+ .section.compact-section{margin-top:13px}
+ .compact-disclosure>summary{padding:15px 14px;min-height:54px}
+ .compact-disclosure>summary small{font-size:9px}
+ .disclosure-body{padding:13px}
+ .compact-disclosure .feature-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .compact-disclosure .feature{padding:13px}
+ .compact-disclosure .feature p{font-size:10px}
+ .how.compact-disclosure{margin-top:13px}
+ .how.compact-disclosure .steps{grid-template-columns:1fr;gap:14px}
+}
+@media(max-width:360px){
+ .compact-disclosure>summary{gap:8px}
+ .compact-disclosure>summary small{max-width:105px}
+ .compact-disclosure .feature-grid{grid-template-columns:1fr}
+}
+
 </style>
 </head>
 <body>
@@ -387,27 +435,33 @@ body.light .progress-track{background:#e0e7ff}
 <span><i data-lucide="globe"></i> Browser based</span>
 </div>
 
-<section class="section" id="features">
-<div class="section-heading"><h2>Everything in one place.</h2><p>Simple tools. Clean experience. Less hassle.</p></div>
-<div class="feature-grid" id="featureGrid"></div>
+<section class="section compact-section" id="features">
+<details class="compact-disclosure">
+<summary><span>✨ Features</span><small>What you can do · Tap to expand</small></summary>
+<div class="disclosure-body"><p class="disclosure-intro">Simple tools. Clean experience. Less hassle.</p>
+<div class="feature-grid" id="featureGrid"></div></div>
+</details>
 </section>
 
-<section class="section" id="more-tools">
-<div class="section-heading"><h2>All Tools Directory</h2><p>Search karo — jo tool abhi nahi bana, woh saaf “Coming Soon” dikhega, nakli nahi.</p></div>
+<section class="section compact-section" id="more-tools">
+<details class="compact-disclosure">
+<summary><span>🧰 All Tools Directory</span><small>Search every tool · Tap to expand</small></summary>
+<div class="disclosure-body"><p class="disclosure-intro">Search karo — jo tool abhi nahi bana, woh saaf “Coming Soon” dikhega, nakli nahi.</p>
 <div class="search-box"><div class="url-box"><i data-lucide="search"></i>
 <input id="toolSearch" type="search" autocomplete="off" enterkeyhint="search" aria-label="Tool search" aria-describedby="dirCount" placeholder="Tool dhoondho… jaise pdf, image, qr" oninput="renderDirectory()"></div></div>
 <p class="dir-count" id="dirCount" aria-live="polite"></p>
-<div id="directory"></div>
+<div id="directory"></div></div>
+</details>
 </section>
 
-<section class="how" id="how">
-<div class="section-heading"><h2>How it works</h2><p>Three simple steps to get started.</p></div>
-<div class="steps">
+<details class="how compact-disclosure" id="how">
+<summary><span>ℹ️ How it works</span><small>3 quick steps · Tap to expand</small></summary>
+<div class="disclosure-body"><div class="steps">
 <div class="step"><div class="step-number">01</div><h3>Copy your link</h3><p>Copy a supported video URL or the long web address you want to shorten.</p></div>
 <div class="step"><div class="step-number">02</div><h3>Paste and process</h3><p>Select your tool and submit the URL for processing.</p></div>
 <div class="step"><div class="step-number">03</div><h3>Get your result</h3><p>Download authorized content or copy your new shortened link.</p></div>
-</div>
-</section>
+</div></div>
+</details>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
