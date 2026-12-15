@@ -424,7 +424,7 @@ body.light .progress-track{background:#e0e7ff}
 function icons(){try{if(window.lucide)lucide.createIcons()}catch(e){}}
 icons();
 const $=id=>document.getElementById(id);
-const SERVERS=["https://clipkaro-api2.onrender.com","https://clipkaro-api-2.onrender.com","https://clipkaro-api-3.onrender.com","https://clipkaro-api.onrender.com"];
+const SERVERS=["https://clipkaro-api2.onrender.com","https://clipkaro-api-2.onrender.com"];
 let API=SERVERS[0];
 function setServerStatus(state,text){const el=$('serverStatus');if(!el)return;
   el.className='server-status '+state;$('serverStatusText').textContent=text}

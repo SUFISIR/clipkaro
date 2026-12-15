@@ -123,7 +123,7 @@ os.makedirs(ROOT, mode=0o700, exist_ok=True)
 # --- Concurrency: at most 2 heavy jobs at once, however they arrive ---
 # Direct POST endpoints and /job/* share this semaphore; previously direct
 # endpoints bypassed it entirely and could spawn unbounded yt-dlp/ffmpeg.
-_job_sem = threading.BoundedSemaphore(2)
+_job_sem = threading.BoundedSemaphore(1)
 _SLOT_TIMEOUT = 60
 _created = threading.local()  # job dirs created by this thread (failure cleanup)
 

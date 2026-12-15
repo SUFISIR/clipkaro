@@ -1,18 +1,6 @@
 services:
   - type: web
-    name: clipkaro-api
-    runtime: docker
-    plan: free
-    dockerfilePath: ./Dockerfile
-    healthCheckPath: /health
-  - type: web
     name: clipkaro-api-2
-    runtime: docker
-    plan: free
-    dockerfilePath: ./Dockerfile
-    healthCheckPath: /health
-  - type: web
-    name: clipkaro-api-3
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
