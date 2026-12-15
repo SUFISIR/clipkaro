@@ -1,0 +1,56 @@
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClipKaro — Video to Shorts + Downloader</title>
+<meta name="description" content="YouTube video se Shorts banao, time frame trim karo, Instagram Twitter Facebook TikTok video download karo — highest quality, chhoti file.">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#fff8f0;color:#222}
+header{background:#7c2d12;color:#fff;padding:28px 16px;text-align:center}h1{margin:0;font-size:34px}header p{margin:6px 0 0;opacity:.92}
+main{max-width:720px;margin:0 auto;padding:18px 14px 40px}
+.tabs{display:flex;gap:8px;margin:14px 0}.tabs button{flex:1;padding:14px;border:2px solid #7c2d12;background:#fff;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer}
+.tabs button.on{background:#7c2d12;color:#fff}
+.card{background:#fff;border:1px solid #f0ddc8;border-radius:16px;padding:18px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+label{display:block;font-weight:700;margin:14px 0 6px}input,select{width:100%;padding:13px;border:1px solid #ccc;border-radius:10px;font-size:16px}
+.row{display:flex;gap:10px}.row>div{flex:1}
+.go{width:100%;margin-top:18px;padding:16px;border:0;border-radius:12px;background:#ea580c;color:#fff;font-size:18px;font-weight:800;cursor:pointer}
+.go:disabled{opacity:.5}.note{font-size:13px;color:#666;margin-top:10px;line-height:1.5}
+#out{margin-top:16px}.clip{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:12px;margin:10px 0}
+.clip a{display:inline-block;margin-top:8px;background:#16a34a;color:#fff;padding:10px 16px;border-radius:9px;text-decoration:none;font-weight:700}
+video{width:100%;max-height:420px;border-radius:10px;background:#000}
+footer{text-align:center;color:#777;font-size:13px;padding:20px}
+</style></head><body>
+<header><h1>✂️ ClipKaro</h1><p>Video link daalo — Shorts clip ya download lo. Highest quality, chhoti file.</p></header>
+<main>
+<div class="tabs"><button id="t1" class="on" onclick="tab(1)">🎬 Shorts Banao</button><button id="t2" onclick="tab(2)">⬇️ Downloader</button></div>
+
+<section class="card" id="p1">
+<label>YouTube video link</label><input id="surl" placeholder="https://youtube.com/watch?v=...">
+<div class="row"><div><label>Start time (khali = shuru se)</label><input id="start" placeholder="2:10"></div>
+<div><label>End time (khali = poora)</label><input id="end" placeholder="2:55"></div></div>
+<label>Clip length (time frame na ho toh)</label>
+<select id="part"><option value="60">60 second ke tukde</option><option value="45">45 second</option><option value="30">30 second</option></select>
+<button class="go" id="b1" onclick="shorts()">Shorts Banao</button>
+<p class="note">1080×1920 vertical, sabse achhi quality, file chhoti. Time frame doge toh sirf wahi hissa katega. Apni ya permission wali video hi use karo.</p>
+</section>
+
+<section class="card" id="p2" hidden>
+<label>Kisi bhi website ka link</label><input id="durl" placeholder="Instagram / Twitter X / Facebook / TikTok / YouTube link">
+<label>Kya chahiye?</label>
+<select id="dtype"><option value="video">Video — highest quality</option><option value="audio">Audio — MP3</option></select>
+<button class="go" id="b2" onclick="download()">Download Karo</button>
+<p class="note">Private/login wali post download nahi hogi. Apni ya permission wali video hi download karo.</p>
+</section>
+
+<div id="out"></div>
+</main><footer>ClipKaro — muft tool, koi login nahi.</footer>
+<script>
+const API="https://clipkaro-api.onrender.com";
+function tab(n){t1.classList.toggle('on',n==1);t2.classList.toggle('on',n==2);p1.hidden=n!=1;p2.hidden=n!=2;out.innerHTML=''}
+function busy(b,on,txt){b.disabled=on;b.textContent=on?'⏳ Ban raha hai… pehli baar 1 minute lag sakta hai':txt}
+async function post(path,body){const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||'Kuch galat ho gaya, dobara try karo');return d}
+function show(d){out.innerHTML=d.files.map(f=>`<div class="clip"><b>${f.name}</b> · ${f.size_mb} MB<br>${f.name.endsWith('.mp3')?'':`<video controls src="${API}${f.url}"></video>`}<br><a href="${API}${f.url}" download>⬇️ Download (${f.size_mb} MB)</a></div>`).join('')||'Koi clip nahi bani.'}
+async function shorts(){if(!surl.value.trim())return alert('Pehle link daalo');busy(b1,1,'Shorts Banao');out.innerHTML='';
+ try{show(await post('/shorts',{url:surl.value.trim(),start:start.value.trim()||null,end:end.value.trim()||null,part:+part.value}))}
+ catch(e){out.innerHTML='<div class="clip">❌ '+e.message+'</div>'}busy(b1,0,'Shorts Banao')}
+async function download(){if(!durl.value.trim())return alert('Pehle link daalo');busy(b2,1,'Download Karo');out.innerHTML='';
+ try{show(await post('/download',{url:durl.value.trim(),type:dtype.value}))}
+ catch(e){out.innerHTML='<div class="clip">❌ '+e.message+'</div>'}busy(b2,0,'Download Karo')}
+</script></body></html>
