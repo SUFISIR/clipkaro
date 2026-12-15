@@ -55,9 +55,9 @@ def clean_url(url):
     return url.strip()
 
 YT_ARGS = ["-4", "--proxy", "socks5://127.0.0.1:1080", "--js-runtimes", "deno",
-           "--extractor-args", "youtube:player_client=tv,android_vr,default"]
+           "--extractor-args", "youtube:player_client=mweb,tv,web_safari", "--extractor-args", "youtubepot-bgutilscript:server_home=/opt/bgutil"]
 YT_FALLBACK = ["-4", "--js-runtimes", "deno",
-               "--extractor-args", "youtube:player_client=web_safari,mweb,ios"]
+               "--extractor-args", "youtube:player_client=tv,android_vr,default", "--extractor-args", "youtubepot-bgutilscript:server_home=/opt/bgutil"]
 
 def run(cmd, timeout=600):
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -441,10 +441,10 @@ def info(req: UrlReq):
 
 
 @app.get("/probe")
-def probe(url: str, client: str = "tv,android_vr,default"):
+def probe(url: str, client: str = "mweb,tv,web_safari"):
     """Debug: yt-dlp asal mein kya kehta hai (download nahi karta)."""
     r = subprocess.run(["yt-dlp", "-4", "--proxy", "socks5://127.0.0.1:1080", "--js-runtimes", "deno", "--simulate", "--no-playlist",
-                        "--extractor-args", f"youtube:player_client={client}", "-f", "bv*[height<=1080]+ba/b", "--print", "%(title)s | %(format_id)s | %(height)sp",
+                        "--extractor-args", f"youtube:player_client={client}", "--extractor-args", "youtubepot-bgutilscript:server_home=/opt/bgutil", "-f", "bv*[height<=1080]+ba/b", "--print", "%(title)s | %(format_id)s | %(height)sp",
                         clean_url(url)], capture_output=True, text=True, timeout=180)
     return {"rc": r.returncode, "out": r.stdout[-500:], "err": r.stderr[-1500:]}
 
