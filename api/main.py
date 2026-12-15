@@ -135,7 +135,7 @@ def _diag_event(tool, stage, job_id=None, **fields):
     line = json.dumps(event, separators=(",", ":"))
     _diag_logger.info(line)
     try:
-        with open(_DIAG_FILE, "a", encoding="utf-8") as fh: fh.write(line + "\\n")
+        with open(_DIAG_FILE, "a", encoding="utf-8") as fh: fh.write(line + "\n")
         if os.path.getsize(_DIAG_FILE) > 1_000_000:
             with open(_DIAG_FILE, "rb") as fh:
                 fh.seek(-500_000, os.SEEK_END); tail = fh.read()
@@ -460,7 +460,10 @@ def fetch(url, d, height=1080, name="source", section=None):
 
 def listing(d, job):
     from urllib.parse import quote
-    from storage import is_configured, upload_and_sign
+    try:
+        from .storage import is_configured, upload_and_sign
+    except ImportError:
+        from storage import is_configured, upload_and_sign
     base = os.path.realpath(d); files = []
     for p in sorted(glob.glob(d + "/**/out*", recursive=True)):
         rp = os.path.realpath(p)
@@ -509,7 +512,10 @@ def admin_diagnostics(request: Request):
                     counts[tool]["completed"]+=int(ev.get("stage")=="COMPLETED")
                 except Exception: continue
     except OSError: pass
-    from storage import is_configured
+    try:
+        from .storage import is_configured
+    except ImportError:
+        from storage import is_configured
     return {"storage":"r2" if is_configured() else "local_fallback","r2_configured":is_configured(),
             "tools":counts,"recent_events":recent[-100:],
             "note":"Recent process-local diagnostic events; not a durable historical ledger."}
