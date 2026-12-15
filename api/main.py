@@ -334,7 +334,7 @@ def _proxy_fetch_bytes(url, timeout=30, max_bytes=2_000_000):
     # the stream URL is issued to the same egress IP ffmpeg will use.
     # (SOCKS egress is IPv6, HTTP egress IPv4 — mixing them gave 403.)
     last = ""
-    for proxy in ("http://127.0.0.1:8080", "socks5h://127.0.0.1:1080"):
+    for proxy in ("socks5h://127.0.0.1:1080", "http://127.0.0.1:8080"):
         r = subprocess.run(["curl", "-sS", "--fail", "--proxy", proxy,
                             "--max-time", str(timeout), "--max-filesize", str(max_bytes),
                             "-A", "Mozilla/5.0", url],
@@ -343,6 +343,55 @@ def _proxy_fetch_bytes(url, timeout=30, max_bytes=2_000_000):
             return r.stdout[:max_bytes]
         last = f"proxy curl {r.returncode}: {r.stderr.decode('utf-8','ignore')[:120]}"
     raise OSError(last)
+
+def _proxy_range(url, a, b, dest_fh):
+    """Byte-range download via WARP SOCKS proxy, streamed to file handle."""
+    host = (urlparse(url).hostname or "").lower()
+    if not host.endswith(".googlevideo.com"):
+        raise OSError(f"unexpected stream host {host}")
+    r = subprocess.run(["curl", "-sS", "--fail", "--proxy", "socks5h://127.0.0.1:1080",
+                        "--max-time", "300", "-A", "Mozilla/5.0",
+                        "-r", f"{a}-{b}", url],
+                       stdout=dest_fh, stderr=subprocess.PIPE, timeout=320)
+    if r.returncode:
+        raise OSError(f"range curl {r.returncode}: {r.stderr.decode('utf-8','ignore')[:120]}")
+
+def _invidious_section_file(fmt, section, path):
+    """Download only the DASH segments covering section (init + moof/mdat
+    segments located via the sidx box) through the WARP proxy — the stream
+    URL is bound to that egress IP, and ffmpeg cannot speak SOCKS."""
+    import struct as _struct
+    s, e = section
+    head_path = path + ".head"
+    with open(head_path, "wb") as fh:
+        _proxy_range(fmt["url"], 0, 299999, fh)
+    head = open(head_path, "rb").read(); os.remove(head_path)
+    off = 0; init_end = None; segs = []
+    while off + 8 <= len(head):
+        size, typ = _struct.unpack(">I4s", head[off:off+8]); typ = typ.decode()
+        if typ == "sidx":
+            if head[off+8] != 0: raise OSError("sidx version unsupported")
+            timescale = _struct.unpack(">I", head[off+16:off+20])[0]
+            first_off = _struct.unpack(">I", head[off+24:off+28])[0]
+            refcount = _struct.unpack(">H", head[off+30:off+32])[0]
+            init_end = off + size + first_off
+            p = off + 32; t = 0; byte = init_end
+            for _ in range(refcount):
+                refsize, subdur = _struct.unpack(">II", head[p:p+8]); p += 12
+                refsize &= 0x7fffffff
+                if t / timescale < e and (t + subdur) / timescale > s:
+                    segs.append((byte, byte + refsize - 1, t / timescale))
+                t += subdur; byte += refsize
+            break
+        if size == 0: break
+        off += size
+    if not segs or init_end is None:
+        raise OSError("no DASH segments for section")
+    with open(path, "wb") as fh:
+        _proxy_range(fmt["url"], 0, init_end - 1, fh)
+        for a, b, _t in segs:
+            _proxy_range(fmt["url"], a, b, fh)
+    return segs[0][2]
 
 def invidious_fetch(url, d, height=1080, name="source", audio_only=False, section=None):
     """YouTube bot-wall fallback: Invidious instance se stream lekar download.
@@ -396,20 +445,13 @@ def invidious_fetch(url, d, height=1080, name="source", audio_only=False, sectio
                         raise OSError(f"unexpected stream host {host}")
                 s, e = section
                 _set_prog(10, "Clip ka hissa download ho raha hai")
-                try:
-                    run(["ffmpeg", "-y", "-ss", str(s), "-to", str(e), "-i", video["url"],
-                         "-ss", str(s), "-to", str(e), "-i", audio["url"],
-                         "-c", "copy", "-movflags", "+faststart", out], timeout=300)
-                except HTTPException:
-                    # Stream URL may be bound to the WARP egress IP: fetch the
-                    # section through the same proxy with yt-dlp, then merge.
-                    # ffmpeg through WARP HTTP proxy (same egress IP the
-                    # stream URL was issued to)
-                    run(["ffmpeg", "-y", "-user_agent", "Mozilla/5.0", "-http_proxy", "http://127.0.0.1:8080",
-                         "-ss", str(s), "-to", str(e), "-i", video["url"],
-                         "-http_proxy", "http://127.0.0.1:8080",
-                         "-ss", str(s), "-to", str(e), "-i", audio["url"],
-                         "-c", "copy", "-movflags", "+faststart", out], timeout=300)
+                vp, ap = os.path.join(d, "tmp-v.mp4"), os.path.join(d, "tmp-a.m4a")
+                tv = _invidious_section_file(video, section, vp)
+                ta = _invidious_section_file(audio, section, ap)
+                run(["ffmpeg", "-y", "-ss", str(max(0, s - tv)), "-i", vp,
+                     "-ss", str(max(0, s - ta)), "-i", ap, "-t", str(e - s),
+                     "-c", "copy", "-movflags", "+faststart", out], timeout=300)
+                os.remove(vp); os.remove(ap)
             else:
                 vp, ap = os.path.join(d, "tmp-v.mp4"), os.path.join(d, "tmp-a.m4a")
                 _safe_download(video["url"], vp, max_bytes=1_024_000_000)
@@ -463,7 +505,7 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section8-http-egress", "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section9-dash-segments", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"])}
     return _health_cache
 
