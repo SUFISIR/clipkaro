@@ -609,6 +609,16 @@ def admin_diagnostics(request: Request):
 def _source_duration(url):
     """Read duration before section download; None means metadata unavailable."""
     clean = clean_url(guard_url(url))
+    vid = yt_id(clean)
+    if vid:
+        try:
+            api_url = f"https://yt.chocolatemoo53.com/api/v1/videos/{vid}?fields=lengthSeconds"
+            try: raw = _safe_fetch_bytes(api_url, timeout=20, max_bytes=100_000)
+            except Exception: raw = _proxy_fetch_bytes(api_url, timeout=20, max_bytes=100_000)
+            dur = json.loads(raw).get("lengthSeconds")
+            if isinstance(dur, (int, float)) and dur > 0: return float(dur)
+        except Exception:
+            pass
     for args in (YT_ARGS, YT_FALLBACK):
         try:
             raw = run(["yt-dlp","-J","--no-warnings","--no-playlist"] + args + [clean], timeout=90).stdout
@@ -1238,6 +1248,29 @@ def _cleanup_expired(force=False):
 
 # --- Async jobs with REAL % progress (frontend poll karta hai) ---
 _jobs = {}
+_JOBS_FILE = os.path.join(ROOT, "jobs.json")
+def _persist_jobs():
+    try:
+        tmp = _JOBS_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(_jobs, fh)
+        os.replace(tmp, _JOBS_FILE)
+    except OSError:
+        pass
+def _load_jobs():
+    try:
+        with open(_JOBS_FILE, encoding="utf-8") as fh:
+            data = json.load(fh)
+        now = time.time()
+        for jid, j in data.items():
+            if not isinstance(j, dict) or now - j.get("created", now) > 21600:
+                continue
+            if j.get("status") == "running":
+                j.update(status="error", error="Server restart ho gaya — dobara try karo.")
+            _jobs[jid] = j
+    except (OSError, ValueError):
+        pass
+_load_jobs()
 _JOB_TOOLS = {}
 _MAX_PENDING = 10  # 2 running + 8 queued; beyond that reject, don't spawn threads
 _pending = 0
@@ -1268,6 +1301,7 @@ def job_start(tool: str, body: dict):
     _diag_event(tool,"RECEIVED",jid,status="running")
     _jobs[jid] = {"status": "running", "percent": 2, "stage": "Shuru ho raha hai",
                   "result": None, "error": None, "created": time.time()}
+    _persist_jobs()
     def work():
         global _pending
         try:
@@ -1278,16 +1312,16 @@ def job_start(tool: str, body: dict):
             try:
                 _diag_event(tool,"PROCESSING",jid)
                 res = fn(req)
-                _jobs[jid].update(status="done", percent=100, stage="Ho gaya", result=res)
+                _jobs[jid].update(status="done", percent=100, stage="Ho gaya", result=res); _persist_jobs()
                 _diag_event(tool,"COMPLETED",jid,status="done",files_count=len(res.get("files",[])) if isinstance(res,dict) else 0)
             except HTTPException as e:
                 for d in _created.dirs: shutil.rmtree(d, ignore_errors=True)
-                _jobs[jid].update(status="error", error=str(e.detail))
+                _jobs[jid].update(status="error", error=str(e.detail)); _persist_jobs()
                 _diag_event(tool,"FAILED",jid,status="error",error_category="http_exception")
             except Exception as e:
                 for d in _created.dirs: shutil.rmtree(d, ignore_errors=True)
                 print("JOB FAIL:", tool, type(e).__name__, str(e)[:200], flush=True)
-                _jobs[jid].update(status="error", error="Kaam nahi ho paya — dobara try karo.")
+                _jobs[jid].update(status="error", error="Kaam nahi ho paya — dobara try karo."); _persist_jobs()
                 _diag_event(tool,"FAILED",jid,status="error",error_category=type(e).__name__)
             finally:
                 _created.slot_held = False; _created.dirs = []
