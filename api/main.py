@@ -352,20 +352,24 @@ def _proxy_fetch_bytes(url, timeout=30, max_bytes=2_000_000):
     raise OSError(last)
 
 def _proxy_range(url, a, b, dest_fh):
-    """Byte-range download via WARP SOCKS proxy, streamed to file handle."""
+    """Byte-range download of a signed googlevideo stream via the Cloudflare
+    edge proxy (functions/api/ytstream.js): Render and WARP egress IPs both
+    get 403 from googlevideo, edge egress does not."""
     host = (urlparse(url).hostname or "").lower()
     if not host.endswith(".googlevideo.com"):
         raise OSError(f"unexpected stream host {host}")
-    sep = "&" if "?" in url else "?"
-    r = subprocess.run(["curl", "-sS", "-L", "--fail", "--proxy", "socks5h://127.0.0.1:1080",
-                        "--max-time", "300", "-A", "Mozilla/5.0",
-                        "-w", "%{stderr}HTTP:%{http_code} SIZE:%{size_download}\n", f"{url}{sep}range={a}-{b}"],
-                       stdout=dest_fh, stderr=subprocess.PIPE, timeout=320)
+    body = json.dumps({"url": url}).encode()
+    r = subprocess.run(["curl", "-sS", "--fail", "--max-time", "300",
+                        "-X", "POST", "https://clipkaro.pages.dev/api/ytstream",
+                        "-H", "Content-Type: application/json",
+                        "-H", f"Range: bytes={a}-{b}",
+                        "--data-binary", "@-"],
+                       input=body, stdout=dest_fh, stderr=subprocess.PIPE, timeout=320)
     dest_fh.flush()
-    if r.returncode == 0 and os.fstat(dest_fh.fileno()).st_size == 0:
-        raise OSError(f"range empty {a}-{b} " + r.stderr.decode("utf-8", "ignore")[:120])
     if r.returncode:
-        raise OSError(f"range curl {r.returncode}: {r.stderr.decode('utf-8','ignore')[:120]}")
+        raise OSError(f"edge range curl {r.returncode}: {r.stderr.decode('utf-8','ignore')[:120]}")
+    if os.fstat(dest_fh.fileno()).st_size == 0:
+        raise OSError(f"edge range empty {a}-{b}")
 
 def _invidious_section_file(fmt, section, path):
     """Download only the DASH segments covering section (init + moof/mdat
@@ -516,7 +520,7 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section21-client-loop", "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section22-edge-proxy", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"]),
                          "node": ver(["node", "--version"]),
                          "pot": (lambda r: ((getattr(r,"stdout","") or "") + (getattr(r,"stderr","") or "")).strip()[:200])(subprocess.run(["node", "/opt/bgutil/server/build/generate_once.js", "--version"], capture_output=True, text=True, timeout=20))}
