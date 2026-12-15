@@ -2,23 +2,37 @@
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="theme-color" content="#090b14">
 <title>Kaam Ke Tools — Har Kaam Ka Ek Tool</title>
-<meta name="description" content="Kaam Ke Tools - Download supported videos, make Shorts, check ad links and shorten long links with simple online tools.">
+<meta name="description" content="Kaam Ke Tools — ek hi jagah video download (MP4/MP3), YouTube se Shorts, ad-link check, chhota link, thumbnail aur video edit tools. Mobile par bina app install kiye, muft.">
 <link rel="canonical" href="https://clipkaro.pages.dev/">
 <meta property="og:title" content="Kaam Ke Tools — Har kaam ka, ek tool.">
 <meta property="og:description" content="Download videos. Shorten links. Make digital work easier.">
 <meta property="og:type" content="website"><meta property="og:url" content="https://clipkaro.pages.dev/">
-<meta name="twitter:card" content="summary">
-<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg">
+<meta property="og:site_name" content="Kaam Ke Tools"><meta property="og:locale" content="hi_IN">
+<meta property="og:image" content="https://clipkaro.pages.dev/icon-512.png"><meta property="og:image:width" content="512"><meta property="og:image:height" content="512">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Kaam Ke Tools — Har kaam ka, ek tool.">
+<meta name="twitter:description" content="Video download, Shorts, link check aur chhota link — sab ek jagah.">
+<meta name="twitter:image" content="https://clipkaro.pages.dev/icon-512.png">
+<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kaam Ke Tools"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://clipkaro-api2.onrender.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="dns-prefetch" href="https://unpkg.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/lucide@latest"></script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Kaam Ke Tools","url":"https://clipkaro.pages.dev/","applicationCategory":"UtilitiesApplication","operatingSystem":"Web"}</script>
+<script src="https://unpkg.com/lucide@0.468.0"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Kaam Ke Tools","alternateName":"काम के टूल्स","url":"https://clipkaro.pages.dev/","applicationCategory":"UtilitiesApplication","operatingSystem":"Web","browserRequirements":"Requires JavaScript","inLanguage":["hi","en"],"description":"Video download, YouTube Shorts maker, ad-link checker, link shortener, thumbnail and video edit tools.","offers":{"@type":"Offer","price":"0","priceCurrency":"INR"},"featureList":["Video Downloader","Shorts Banao","Link Check","Link Shortener","Thumbnail HD","Video Edit"]}</script>
+<script>/* Theme pehle paint se pehle, taaki flash na ho */try{if(localStorage.getItem('ck_dark'))document.documentElement.classList.add('light-pending')}catch(e){}</script>
 <style>
 :root{--bg:#090b14;--surface:#111522;--surface2:#171c2c;--border:#252b3d;--text:#f5f6ff;--muted:#929bb1;--purple:#8b5cf6;--blue:#4385ff;--gradient:linear-gradient(110deg,#8b5cf6,#4385ff)}
+html.light-pending{--bg:#f4f2ff;--surface:#fff;--surface2:#eef2ff;--border:#ddd6fe;--text:#1e1b33;--muted:#5b5680}
 body.light{--bg:#f4f2ff;--surface:#fff;--surface2:#eef2ff;--border:#ddd6fe;--text:#1e1b33;--muted:#5b5680}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font-family:Inter,sans-serif;min-height:100vh;overflow-x:hidden}
@@ -95,19 +109,128 @@ video,img.thumb{width:100%;max-height:420px;border-radius:10px;background:#000}
 textarea{width:100%;background:#0b0e19;border:1px solid var(--border);border-radius:12px;color:var(--text);padding:13px;font-size:13px;margin-top:8px}
 label.flabel{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-top:16px}
 @media(max-width:700px){header{padding:10px 16px}.nav{display:none}main{padding:65px 15px 55px}h1{letter-spacing:-2px}.hero p{font-size:12px}.tools-container{margin-top:38px}.tool-panel{padding:25px 12px}.tab{font-size:11px;padding:13px 4px}.feature-grid{grid-template-columns:1fr}.section{margin-top:75px}.steps{grid-template-columns:1fr}.how{padding:25px}.options{gap:8px;flex-direction:column}.trust{gap:13px}footer{padding:30px 20px}}
+
+/* Accessibility and small-screen finishing pass */
+:focus-visible{outline:3px solid #b9a5ff;outline-offset:3px}
+button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
+button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
+button:disabled{transform:none!important;box-shadow:none!important}
+@media(max-width:640px){
+  header{padding:10px 16px;min-height:64px}
+  .nav{gap:12px;font-size:11px}
+  .header-btn{padding:9px 11px}
+  main{padding:52px 14px 48px}
+  h1{letter-spacing:-1.8px}
+  .tools-container{margin-top:34px;border-radius:17px}
+  .tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .tab{min-height:46px;padding:11px 5px;font-size:12px}
+  .tool-panel{padding:24px 14px}
+  .options{gap:9px}
+  .option{min-width:0;padding:10px}
+  .section{margin-top:68px}
+  .section-heading h2{font-size:25px}
+  .trust{gap:13px}
+}
+@media(max-width:380px){
+  .nav{gap:8px}
+  .nav a{font-size:10px}
+  .options{flex-direction:column}
+  .option{width:100%}
+  .url-box{padding-left:10px;gap:7px}
+  .paste-btn{padding:9px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+/* ===== Premium polish pass (mobile-first, dark navy + violet/blue) ===== */
+:root{--muted:#a6aec2;--radius:16px;--shadow:0 24px 70px rgba(0,0,0,.45)}
+html{scroll-behavior:smooth;scroll-padding-top:92px}
+body{background:radial-gradient(720px 420px at 82% -80px,rgba(67,133,255,.16),transparent 60%),radial-gradient(820px 480px at 12% -120px,rgba(139,92,246,.20),transparent 62%),var(--bg);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body.light{background:radial-gradient(720px 420px at 82% -80px,rgba(67,133,255,.14),transparent 60%),radial-gradient(820px 480px at 12% -120px,rgba(139,92,246,.16),transparent 62%),var(--bg)}
+::selection{background:#8b5cf6;color:#fff}
+.skip-link{position:fixed;left:12px;top:-60px;z-index:60;background:var(--gradient);color:#fff;padding:12px 18px;border-radius:10px;font-weight:700;font-size:13px;transition:top .2s}
+.skip-link:focus{top:calc(12px + env(safe-area-inset-top))}
+header{padding-top:calc(10px + env(safe-area-inset-top))}
+footer{padding-bottom:calc(35px + env(safe-area-inset-bottom))}
+.header-btn,.paste-btn,.copy-btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.primary-btn{min-height:54px;font-size:14px;border-radius:13px;box-shadow:0 12px 32px rgba(112,71,221,.32)}
+.primary-btn:active{transform:translateY(0) scale(.995)}
+.url-box{border-radius:14px;min-height:58px}
+.url-box input{font-size:16px} /* 16px = iOS focus par auto-zoom nahi */
+.url-box input::placeholder{color:#8b94ab}
+body.light .url-box input::placeholder{color:#6d6791}
+.option select,.option input{font-size:16px;min-height:32px}
+textarea{font-size:16px;line-height:1.6}
+body.light textarea{background:var(--surface2)}
+body.light .eyebrow,body.light .badge{background:#ede9ff;border-color:#c4b5fd;color:#5b21b6}
+body.light .feature-icon{background:#ede9ff;color:#6d28d9}
+body.light .paste-btn{background:#ede9ff;color:#5b21b6}
+body.light .result{background:#ecfdf5;border-color:#6ee7b7;color:#065f46}
+body.light .result.error{background:#fff1f2;border-color:#fda4af;color:#881337}
+body.light .logo-name small{color:#6d6791}
+.tools-container{border-radius:24px;box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.05)}
+.tab{min-height:50px;border-radius:12px}
+.tab:not(.active):hover{background:rgba(139,92,246,.12);color:var(--text)}
+.result{border-left:4px solid #34d399;font-size:13px}
+.result.error{border-left-color:#fb7185}
+.chips button{min-height:46px}
+.chips button:active{transform:scale(.98)}
+.feature{border-radius:18px}
+.clip a.btn,.clip button.btn{min-height:44px;display:inline-flex;align-items:center;background:#16a34a;color:#fff;padding:10px 16px;border-radius:9px;border:0;font-weight:700;margin:8px 6px 0 0;cursor:pointer}
+.server-status{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);margin-top:12px;min-height:18px}
+.server-status .sdot{width:8px;height:8px;border-radius:50%;background:#fbbf24;flex-shrink:0}
+.server-status.ok .sdot{background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.16)}
+.server-status.bad .sdot{background:#fb7185}
+.clear-btn{border:0;background:transparent;color:var(--muted);min-width:44px;min-height:44px;font-size:17px;border-radius:8px}
+.progress-wrap{margin-top:12px}
+.progress-track{height:14px;background:#0b0e19;border:1px solid var(--border);border-radius:999px;overflow:hidden}
+body.light .progress-track{background:#e0e7ff}
+.progress-bar{height:100%;border-radius:999px;background:var(--gradient);transition:width .5s ease}
+.progress-bar.indeterminate{width:38%!important;animation:ck-slide 1.15s ease-in-out infinite alternate}
+@keyframes ck-slide{from{margin-left:0}to{margin-left:62%}}
+.progress-hint{font-size:11px;color:var(--muted);margin-top:9px;line-height:1.6}
+.spinner{display:inline-block;width:15px;height:15px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;vertical-align:-3px;margin-right:8px;animation:ck-spin .8s linear infinite}
+@keyframes ck-spin{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,16px);z-index:70;max-width:min(92vw,460px);background:#171c2c;color:#f5f6ff;border:1px solid #493477;border-radius:13px;padding:13px 17px;font-size:13px;line-height:1.55;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.25s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.hist button{border:1px solid var(--border);background:var(--surface2);color:var(--text);border-radius:8px;min-height:38px;padding:7px 12px;font-size:11px;font-weight:600;margin-left:8px}
+.dir-count{font-size:11px;color:var(--muted);text-align:center;margin:-12px 0 4px;min-height:16px}
+@media(max-width:700px){
+  main{padding:38px 14px 52px}
+  h1{font-size:clamp(34px,10.5vw,52px)}
+  .hero p{font-size:13px;line-height:1.75}
+  .eyebrow{margin-bottom:18px}
+  .tools-container{margin-top:30px;padding:7px}
+  .tool-panel{padding:22px 13px}
+  .section{margin-top:64px}
+  .how{margin-top:64px}
+}
+@media(max-width:540px){
+  .get-started{display:none}
+  .logo{font-size:17px;gap:8px}
+  .logo-icon{width:34px;height:34px;border-radius:10px}
+  .logo-name small{display:none}
+  .header-btn{padding:9px 12px}
+  .tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tab{font-size:12px;gap:6px}
+  .result-row .copy-btn{flex:1}
+}
+@media(hover:none){.primary-btn:hover,.feature:hover{transform:none;box-shadow:none}}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#tools">Seedha tools par jao</a>
 <div class="background-glow"></div>
 <header>
 <a href="#" class="logo"><div class="logo-icon"><i data-lucide="zap"></i></div>
 <div class="logo-name">Kaam Ke <span>Tools</span><small>काम के टूल्स</small></div></a>
-<nav class="nav"><a href="#tools">Tools</a><a href="#features">Features</a><a href="#more-tools">More Tools</a><a href="#how">How it works</a></nav>
-<div style="display:flex;gap:8px"><button type="button" class="header-btn" onclick="toggleDark()" aria-label="Dark ya light mode">☀️/🌙</button>
-<button type="button" class="header-btn" onclick="toggleLang()" id="langBtn">EN</button>
-<a href="#tools" class="header-btn">Get Started ↗</a></div>
+<nav class="nav" aria-label="Main"><a href="#tools">Tools</a><a href="#features">Features</a><a href="#more-tools">More Tools</a><a href="#how">How it works</a></nav>
+<div style="display:flex;gap:8px"><button type="button" class="header-btn" id="themeBtn" onclick="toggleDark()" aria-label="Light mode on karo" aria-pressed="false" title="Dark / light mode">☀️/🌙</button>
+<button type="button" class="header-btn" onclick="toggleLang()" id="langBtn" aria-label="Language badlo / Change language">EN</button>
+<a href="#tools" class="header-btn get-started">Get Started ↗</a></div>
 </header>
-<main>
+<main id="main">
 <section class="hero">
 <div class="eyebrow"><span class="dot"></span> YOUR EVERYDAY DIGITAL TOOLKIT</div>
 <h1>Har kaam ka,<br><span class="gradient-text">ek tool.</span></h1>
@@ -119,9 +242,11 @@ label.flabel{display:block;font-size:11px;font-weight:600;color:var(--muted);mar
 <h2 id="mainLinkLabel">🔗 Pehle link paste karo</h2>
 <p class="description">Link dalte hi usi link ke saare option neeche aa jayenge — pehle nahi.</p>
 <div class="url-box"><i data-lucide="link"></i>
-<input id="mainLink" type="url" aria-labelledby="mainLinkLabel" placeholder="YouTube / Instagram / X / TikTok / bit.ly / koi bhi link" oninput="detect()" onpaste="setTimeout(detect,50)">
+<input id="mainLink" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-labelledby="mainLinkLabel" placeholder="YouTube / Instagram / X / TikTok / bit.ly / koi bhi link" oninput="detectSoon()" onpaste="setTimeout(detect,50)">
+<button type="button" class="clear-btn" id="clearMain" hidden aria-label="Link saaf karo" onclick="clearMainLink()">✕</button>
 <button type="button" class="paste-btn" onclick="pasteUrl('mainLink')">Paste</button></div>
 <div id="ctx" aria-live="polite"></div>
+<p class="server-status" id="serverStatus" role="status"><span class="sdot" aria-hidden="true"></span><span id="serverStatusText">Server check ho raha hai…</span></p>
 </div>
 
 <div class="tabs" role="tablist" aria-label="Tools" id="tablist">
@@ -270,7 +395,8 @@ label.flabel{display:block;font-size:11px;font-weight:600;color:var(--muted);mar
 <section class="section" id="more-tools">
 <div class="section-heading"><h2>All Tools Directory</h2><p>Search karo — jo tool abhi nahi bana, woh saaf “Coming Soon” dikhega, nakli nahi.</p></div>
 <div class="search-box"><div class="url-box"><i data-lucide="search"></i>
-<input id="toolSearch" type="search" aria-label="Tool search" placeholder="Tool dhoondho… jaise pdf, image, qr" oninput="renderDirectory()"></div></div>
+<input id="toolSearch" type="search" autocomplete="off" enterkeyhint="search" aria-label="Tool search" aria-describedby="dirCount" placeholder="Tool dhoondho… jaise pdf, image, qr" oninput="renderDirectory()"></div></div>
+<p class="dir-count" id="dirCount" aria-live="polite"></p>
 <div id="directory"></div>
 </section>
 
@@ -283,6 +409,7 @@ label.flabel{display:block;font-size:11px;font-weight:600;color:var(--muted);mar
 </div>
 </section>
 </main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <footer>
 <a href="#" class="logo"><div class="logo-icon"><i data-lucide="zap"></i></div>
@@ -294,17 +421,22 @@ label.flabel{display:block;font-size:11px;font-weight:600;color:var(--muted);mar
 </footer>
 
 <script>
-lucide.createIcons();
+function icons(){try{if(window.lucide)lucide.createIcons()}catch(e){}}
+icons();
 const $=id=>document.getElementById(id);
 const SERVERS=["https://clipkaro-api2.onrender.com","https://clipkaro-api-2.onrender.com","https://clipkaro-api-3.onrender.com","https://clipkaro-api.onrender.com"];
 let API=SERVERS[0];
+function setServerStatus(state,text){const el=$('serverStatus');if(!el)return;
+  el.className='server-status '+state;$('serverStatusText').textContent=text}
 (async()=>{try{
   const checks=SERVERS.map(async u=>{const t0=performance.now();
-    const r=await fetch(u+"/ping",{signal:AbortSignal.timeout(6000)});
+    const r=await fetch(u+"/ping",{signal:AbortSignal.timeout(8000)});
     if(!r.ok)throw 0;return{u,ms:performance.now()-t0}});
   const good=(await Promise.allSettled(checks)).filter(x=>x.status=="fulfilled").map(x=>x.value).sort((a,b)=>a.ms-b.ms);
-  if(good.length)API=good[0].u;
-}catch(e){}})();
+  if(good.length){API=good[0].u;
+    setServerStatus('ok','Server ready hai'+(good.length>1?' · '+good.length+' server backup mein hain':'')+' · sabse tez wala chuna gaya')}
+  else setServerStatus('bad','Server abhi jag raha hai (muft server so jata hai) — pehla kaam 1 minute tak le sakta hai, phir tez ho jayega.');
+}catch(e){setServerStatus('bad','Server se sampark nahi ho raha — internet check karke dobara try karo.')}})();
 
 /* ===== Tool Registry: naya tool yahan ek entry se judta hai ===== */
 const TOOL_REGISTRY=[
@@ -314,7 +446,7 @@ const TOOL_REGISTRY=[
  {id:'compress',name:'Video Compressor',desc:'Badi video file chhoti karo.',cat:'Video',icon:'file-archive',route:'#tools',tab:'edit',keywords:'compress chhoti file size',status:'active',endpoint:'/edit'},
  {id:'edit',name:'Video Edit (Speed/Reverse/GIF/Merge)',desc:'Speed, ulta video, GIF, merge, background music.',cat:'Video',icon:'wand-2',route:'#tools',tab:'edit',keywords:'speed reverse gif merge music edit',status:'active',endpoint:'/edit'},
  {id:'thumbnail',name:'Thumbnail HD',desc:'Video ki cover photo badi quality mein.',cat:'Video',icon:'image',route:'#tools',tab:'more',keywords:'thumbnail cover photo hd',status:'active',endpoint:'/thumbnail'},
- {id:'shortener',name:'Smart Link Shortener',desc:'Convert lengthy URLs into short, convenient links for sharing.',cat:'Link',icon:'link',route:'#tools',tab:'short',keywords:'short link chhota url',status:'active',endpoint:'/shorten'},
+ {id:'shortener',name:'Smart Link Shortener',desc:'Convert lengthy URLs into short, convenient links for sharing.',cat:'Link',icon:'link',route:'#tools',tab:'short',keywords:'short link chhota url',status:'active',endpoint:'/api/shorten'},
  {id:'linkcheck',name:'Link Checker',desc:'Chhote/ad link ka asli destination aur poora rasta.',cat:'Link',icon:'shield-check',route:'#tools',tab:'check',keywords:'unshorten ad link check asli',status:'active',endpoint:'/unshorten'},
  {id:'speedtest',name:'Internet Speed Test',desc:'Download speed aur ping napo.',cat:'Utility',icon:'gauge',route:'#tools',tab:'more',keywords:'speed test internet ping',status:'active',endpoint:'/speeddata'},
  {id:'pdf-merge',name:'PDF Merge',desc:'Merge PDF documents.',cat:'PDF',icon:'file-text',route:'#more-tools',keywords:'pdf merge jodo',status:'soon'},
@@ -349,13 +481,13 @@ function toolCard(t){
   const p=document.createElement('p');p.textContent=t.desc;
   b.append(badge,ic,h,p);
   if(t.status=='active'&&t.tab)b.onclick=()=>{switchTool(t.tab);$('tools').scrollIntoView({behavior:'smooth'})};
-  else b.onclick=()=>alert(t.name+' abhi ban raha hai (Coming Soon) — nakli button nahi hai.');
+  else b.onclick=()=>toast('🛠️ '+t.name+' abhi ban raha hai (Coming Soon) — nakli button nahi hai. Upar wale tools abhi kaam karte hain.');
   return b;
 }
 function renderFeatures(){
   const g=$('featureGrid');g.replaceChildren();
   TOOL_REGISTRY.filter(t=>t.status=='active').slice(0,6).forEach(t=>g.appendChild(toolCard(t)));
-  lucide.createIcons();
+  icons();
 }
 function renderDirectory(){
   const q=($('toolSearch').value||'').toLowerCase().trim();
@@ -370,8 +502,10 @@ function renderDirectory(){
     items.forEach(t=>grid.appendChild(toolCard(t)));
     wrap.append(h,grid);
   });
-  if(!any){const p=document.createElement('p');p.textContent='Koi tool nahi mila — dusra shabd try karo.';p.style.color='var(--muted)';wrap.appendChild(p)}
-  lucide.createIcons();
+  const shown=TOOL_REGISTRY.filter(t=>!q||(t.name+' '+t.desc+' '+t.keywords+' '+t.cat).toLowerCase().includes(q)).length;
+  $('dirCount').textContent=q?(shown?shown+' tool mile':''):'';
+  if(!any){const p=document.createElement('p');p.textContent='Koi tool nahi mila — dusra shabd try karo, jaise video, link, pdf.';p.style.color='var(--muted)';wrap.appendChild(p)}
+  icons();
 }
 
 /* ===== Tabs + keyboard (Arrow/Home/End) ===== */
@@ -408,11 +542,13 @@ function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 
 /* ===== Clipboard with fallback ===== */
 async function pasteUrl(id){
-  try{const v=await navigator.clipboard.readText();$(id).value=v;$(id).dispatchEvent(new Event('input'))}
-  catch{const v=prompt('Clipboard band hai — link yahan paste karo:');if(v){$(id).value=v;$(id).dispatchEvent(new Event('input'))}}
+  try{const v=(await navigator.clipboard.readText()).trim();
+    if(!v){toast('Clipboard khali hai — pehle kahin se link copy karo.');$(id).focus();return}
+    $(id).value=v;$(id).dispatchEvent(new Event('input'));$(id).focus()}
+  catch{const v=prompt('Clipboard band hai — link yahan paste karo:');if(v){$(id).value=v.trim();$(id).dispatchEvent(new Event('input'))}}
 }
 async function copyText(text,btn){
-  try{await navigator.clipboard.writeText(text);if(btn)btn.textContent='✅ Copied!'}
+  try{await navigator.clipboard.writeText(text);if(btn){const o=btn.textContent;btn.textContent='✅ Copied!';setTimeout(()=>btn.textContent=o,2000)}}
   catch{
     const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);
     ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}
@@ -420,6 +556,25 @@ async function copyText(text,btn){
     if(btn)btn.textContent=ok?'✅ Copied!':'Copy nahi hua — link dabaa kar rakho';
     if(!ok)prompt('Link copy karo:',text);
   }
+}
+
+/* ===== Friendly error messages (raw server text user ko nahi) ===== */
+function friendlyError(e,status){
+  if(!navigator.onLine)return new Error('Internet band lagta hai — connection check karke dobara try karo.');
+  if(status===429)return new Error('Bahut zyada request ho gayi — 1 minute ruk kar dobara try karo.');
+  if(status===413)return new Error('File/link bahut bada hai — chhoti video ya chhota hissa try karo.');
+  if(status===422)return new Error('Link ya time ka format galat hai — jaise https://… aur time 2:10 likho.');
+  if(status>=500)return new Error('Server par dikkat hai — dusra server try ho raha hai, phir bhi na ho toh thodi der baad aao.');
+  let m=e&&e.message?String(e.message):'';
+  if(Array.isArray(e&&e.detail))m=e.detail.map(x=>x.msg||'').join(', ');
+  if(/timeout|abort/i.test(m))return new Error('Bahut time lag gaya — server jag raha hoga ya video badi hai. Dobara try karo, dusri baar tez hota hai.');
+  if(/failed to fetch|network|load failed/i.test(m))return new Error('Server tak baat nahi pahunchi — internet check karo, phir dobara try karo.');
+  return e instanceof Error?e:new Error(m||'Kuch galat ho gaya — dobara try karo.');
+}
+function serverDetail(d,status){
+  let m=(d&&(d.detail||d.message||d.error))||'';
+  if(Array.isArray(m))m=m.map(x=>x.msg||'').join(', ');
+  return friendlyError(new Error(m?String(m):''),status);
 }
 
 /* ===== API: timeout, response.ok, invalid JSON, failover, duplicate guard ===== */
@@ -435,31 +590,48 @@ async function postJson(path,body,timeoutMs){
           body:JSON.stringify(body),signal:AbortSignal.timeout(timeoutMs||600000)});
         const text=await r.text();
         let d;try{d=text?JSON.parse(text):{}}catch(e){throw new Error('Server se galat jawab aaya — dobara try karo')}
-        if(!r.ok){lastErr=new Error(d.detail||d.message||('Server error '+r.status));
-          if(r.status>=500||r.status==404)continue;throw lastErr}
-        API=base;d._api=base;return d;
+        if(!r.ok){lastErr=serverDetail(d,r.status);
+          if(r.status>=500||r.status==404){setServerStatus('','Ek server slow hai — dusra server try ho raha hai…');continue}throw lastErr}
+        API=base;d._api=base;setServerStatus('ok','Server ready hai');return d;
       }catch(e){
-        if(e.name==='TimeoutError'||e.name==='AbortError'){lastErr=new Error('Bahut time lag gaya (timeout) — chhoti video ya dobara try karo');continue}
-        lastErr=e;if(e.message&&!/fetch|network|load/i.test(e.message))throw e;
+        if(e.name==='TimeoutError'||e.name==='AbortError'){lastErr=friendlyError(e);continue}
+        lastErr=friendlyError(e);if(e.message&&!/fetch|network|load/i.test(e.message))throw lastErr;
       }
     }
+    setServerStatus('bad','Server abhi jawab nahi de raha — thodi der baad dobara try karo.');
     throw lastErr||new Error('Server nahi mila, thodi der baad try karo');
   }finally{_inflight=false}
 }
 function busy(btn,on,label){
   btn.disabled=on;btn.setAttribute('aria-busy',on?'true':'false');
-  if(on){btn.dataset.old=btn.innerHTML;btn.textContent='⏳ '+(label||'Processing… pehli baar 1 minute lag sakta hai')}
-  else if(btn.dataset.old){btn.innerHTML=btn.dataset.old;lucide.createIcons()}
+  if(on&&!btn.dataset.old){btn.dataset.old=btn.innerHTML;
+    btn.innerHTML='<span class="spinner" aria-hidden="true"></span>'+esc(label||'Kaam chal raha hai…')}
+  else if(!on&&btn.dataset.old){btn.innerHTML=btn.dataset.old;delete btn.dataset.old;icons()}
 }
-function showResult(id,html,error){
+let _progressStart={},_progressPct={};
+function showResult(id,html,error,quiet){
   const box=$(id);box.className='result show'+(error?' error':'');box.innerHTML=html;
-  box.scrollIntoView({behavior:'smooth',block:'nearest'});
+  if(!quiet)box.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
-function loading(id){showResult(id,'⏳ Ban raha hai… thoda ruko.')}
+function loading(id){
+  _progressStart[id]=Date.now();_progressPct[id]=0;
+  showResult(id,'<b><span class="spinner" aria-hidden="true"></span>Shuru ho raha hai…</b>'
+   +'<div class="progress-wrap"><div class="progress-track" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuetext="Shuru ho raha hai">'
+   +'<div class="progress-bar indeterminate"></div></div>'
+   +'<p class="progress-hint">Muft server soya ho toh jaghne mein 1 minute tak lag sakta hai. Page band mat karo.</p></div>');
+}
 function showProgress(id,pct,stage){
+  if(!_progressStart[id])_progressStart[id]=Date.now();
+  pct=Math.max(_progressPct[id]||0,Math.min(100,Math.round(pct||0))); /* % peeche nahi jayega */
+  _progressPct[id]=pct;
+  const secs=Math.round((Date.now()-_progressStart[id])/1000);
+  const hint=pct>=100?'Ho gaya!':secs>45?'Server jag raha hai ya video badi hai — ruko, kaam chal raha hai. Page band mat karo.'
+    :secs>15?'Thoda aur ruko — badi video mein time lagta hai.':'Page band mat karo, result yahin aayega.';
+  /* quiet=true: har 800ms poll par scroll/announce spam nahi; aria-valuenow SR ko milta hai */
   showResult(id,'<b>⏳ '+esc(stage||'Kaam chal raha hai')+' — '+pct+'%</b>'
-   +'<div style="height:14px;background:#0b0e19;border:1px solid var(--border);border-radius:8px;margin-top:10px;overflow:hidden">'
-   +'<div style="height:100%;width:'+pct+'%;background:var(--gradient);transition:width .5s"></div></div>');
+   +'<div class="progress-wrap"><div class="progress-track" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'" aria-valuetext="'+pct+' percent, '+esc(stage||'')+'">'
+   +'<div class="progress-bar" style="width:'+pct+'%"></div></div>'
+   +'<p class="progress-hint">'+hint+(secs>=3&&pct<100?' ('+secs+' second hue)':'')+'</p></div>',false,true);
 }
 /* Real % progress: job shuru -> poll. Purana server ho toh seedha postJson fallback. */
 async function postJob(path,body,resultId){
@@ -473,33 +645,54 @@ async function postJob(path,body,resultId){
           body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
         if(r.status==404)break; /* purana server: fallback */
         const d=await r.json().catch(()=>({}));
-        if(!r.ok)throw new Error(d.detail||('Server error '+r.status));
+        if(!r.ok)throw serverDetail(d,r.status);
         API=base;showProgress(resultId,2,'Shuru ho raha hai');
         const t0=Date.now();
+        let pollFails=0;
         while(Date.now()-t0<900000){
           await new Promise(res=>setTimeout(res,800));
-          const jr=await fetch(base+'/job/'+d.job_id,{signal:AbortSignal.timeout(15000)});
-          const j=await jr.json().catch(()=>({}));
-          if(!jr.ok)throw new Error(j.detail||'Job gayab ho gaya — dobara try karo');
+          let jr,j;
+          try{jr=await fetch(base+'/job/'+encodeURIComponent(d.job_id),{signal:AbortSignal.timeout(15000)});
+              j=await jr.json().catch(()=>({}));pollFails=0}
+          catch(pe){ /* network hichki par wahi job dobara poochho, naya job mat banao */
+            if(++pollFails>4)throw friendlyError(pe);continue}
+          if(!jr.ok)throw serverDetail(j,jr.status);
           if(j.status=='done'){showProgress(resultId,100,'Ho gaya');const out=j.result||{};out._api=base;return out}
           if(j.status=='error'){const je=new Error(j.error||'Kaam fail ho gaya');je._jobError=true;throw je}
           showProgress(resultId,j.percent||2,j.stage);
         }
         throw new Error('Bahut time lag gaya — dobara try karo');
-      }catch(e){lastErr=e;if(e._jobError&&/bot|busy|502|roka/i.test(e.message))continue;if(e.message&&!/fetch|network|load|timeout/i.test(e.message))throw e}
+      }catch(e){lastErr=friendlyError(e);if(e._jobError&&/bot|busy|502|roka/i.test(e.message)){setServerStatus('','Ek server par dikkat hai — dusre server se dobara try ho raha hai…');continue}if(e.message&&!/fetch|network|load|timeout/i.test(e.message))throw lastErr}
     }
     _inflight=false;
     return await postJson(path,body);
   }finally{_inflight=false}
 }
-let _retry=null;
+const _retries={};
 function showError(id,e,retryFn){
-  _retry=retryFn||null;
-  showResult(id,'❌ '+esc(e.message)+(_retry?' <button type="button" class="copy-btn" onclick="_retry&&_retry()">🔁 Dobara try karo</button>':''),true);
+  _retries[id]=retryFn||null;
+  showResult(id,'❌ '+esc(friendlyError(e).message)
+    +(retryFn?' <button type="button" class="copy-btn" data-retry="'+id+'">🔁 Dobara try karo</button>':''),true);
+  const b=$(id).querySelector('[data-retry]');if(b)b.focus({preventScroll:true});
 }
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-retry]');if(!b)return;
+  const fn=_retries[b.dataset.retry];if(fn)fn();
+});
+let _toastT;
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(_toastT);_toastT=setTimeout(()=>t.classList.remove('show'),4200)}
 function saveHist(link,tool){try{let h=JSON.parse(localStorage.getItem('ck_hist')||'[]');h.unshift({link,tool,t:Date.now()});h=h.slice(0,30);localStorage.setItem('ck_hist',JSON.stringify(h));renderHist()}catch(e){}}
 function renderHist(){try{let h=JSON.parse(localStorage.getItem('ck_hist')||'[]');
-  $('history').innerHTML=h.length?h.map(x=>'<div>'+esc(x.tool)+' · '+esc(x.link)+'</div>').join(''):'<div>Abhi khali hai.</div>'}catch(e){}}
+  const box=$('history');box.replaceChildren();
+  if(!h.length){box.innerHTML='<div>Abhi khali hai — pehla kaam karte hi yahan dikhega.</div>';return}
+  h.forEach(x=>{const row=document.createElement('div');
+    const span=document.createElement('span');
+    span.textContent=x.tool+' · '+x.link+(x.t?' · '+new Date(x.t).toLocaleDateString('hi-IN'):'');
+    const b=document.createElement('button');b.type='button';b.textContent='↩️ Phir use karo';
+    b.setAttribute('aria-label','Ye link phir use karo: '+x.link);
+    b.onclick=()=>{$('mainLink').value=x.link;detect();$('tools').scrollIntoView({behavior:'smooth'})};
+    row.append(span,b);box.appendChild(row)})}catch(e){}}
 function clearHistory(){localStorage.removeItem('ck_hist');renderHist()}
 function showFiles(id,d,link,tool){
   if(link)saveHist(link,tool||'Tool');
@@ -509,7 +702,7 @@ function showFiles(id,d,link,tool){
     if(!trustedFileUrl(url))return '<div class="clip">⚠️ '+esc(f.name)+' — suraksha ke kaaran link roka gaya.</div>';
     const isImg=/\.(jpg|jpeg|png|gif|webp)$/i.test(f.name),isMp3=f.name.endsWith('.mp3');
     return '<div class="clip"><b>'+esc(f.name)+'</b> · '+esc(f.size_mb)+' MB<br>'
-    +(isImg?'<img class="thumb" alt="" src="'+esc(url)+'">':isMp3?'':'<video controls preload="metadata" src="'+esc(url)+'"></video>')
+    +(isImg?'<img class="thumb" loading="lazy" alt="'+esc(f.name)+'" src="'+esc(url)+'">':isMp3?'':'<video controls playsinline preload="metadata" src="'+esc(url)+'"></video>')
     +'<br><a class="btn" href="'+esc(url)+'" download>⬇️ Download ('+esc(f.size_mb)+' MB)</a>'
     +'<a class="btn share" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(url)+'">WhatsApp</a>'
     +'<a class="btn tg" target="_blank" rel="noopener noreferrer" href="https://t.me/share/url?url='+encodeURIComponent(url)+'">Telegram</a></div>'}).join('');
@@ -519,9 +712,15 @@ function showFiles(id,d,link,tool){
 
 /* ===== Contextual options (link paste ke baad hi) ===== */
 const SHORT_HOSTS=['bit.ly','tinyurl.com','t.co','goo.gl','ow.ly','is.gd','buff.ly','cutt.ly','rebrand.ly','rb.gy','tiny.cc','lnkd.in','fb.watch','amzn.to','linkvertise.com','adf.ly','ouo.io','exe.io','gplinks.co','shrinkearn.com','droplink.co','shorte.st','work.ink','ay.link'];
+let _detectT;
+function detectSoon(){clearTimeout(_detectT);_detectT=setTimeout(detect,160)}
+function clearMainLink(){$('mainLink').value='';detect();$('mainLink').focus()}
 function detect(){
   const link=$('mainLink').value.trim(),ctx=$('ctx');
+  $('clearMain').hidden=!link;
   if(!link){ctx.innerHTML='';return}
+  if(/\s/.test(link)||!/\.[a-z]{2,}(\/|\?|#|$)/i.test(link)){
+    ctx.innerHTML='<div class="clip">⚠️ Ye poora link nahi lagta — <b>https://</b> se shuru hone wala poora link paste karo, phir options aayenge.</div>';return}
   let host='';try{host=new URL(link.startsWith('http')?link:'https://'+link).hostname.replace(/^www\./,'')}catch(e){}
   const L=link.toLowerCase();
   const isYT=/youtube\.com|youtu\.be/.test(host),isPlaylist=/[?&]list=/.test(L);
@@ -591,9 +790,27 @@ async function shortenUrl(){
   if(!validUrl(url)){showResult('shortResult','Please enter a valid URL.',true);return}
   busy(btn,true,'Creating link...');loading('shortResult');
   try{
-    const d=await postJson('/shorten',{url},30000);
-    const short=(d._api||API)+'/s/'+d.code;
-    if(!d.code||!validUrl(short))throw new Error('Server se galat short link aaya.');
+    /* Permanent short links first: same-origin Pages Function + Workers KV
+       (clipkaro.pages.dev/s/<code>, survives Render restarts). A 400 is a
+       validation verdict — show it, do not fall back. Only storage/network
+       failure (503/5xx/timeout, e.g. KV not bound yet) falls back to the
+       old Render shortener so the tool never dead-ends. */
+    let short=null;
+    try{
+      const r=await fetch('/api/shorten',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({url}),signal:AbortSignal.timeout(10000)});
+      const d=await r.json().catch(()=>({}));
+      if(r.ok&&d.code)short=location.origin+'/s/'+d.code;
+      else if(r.status===400)throw new Error(d.detail||'Sahi link daalo (http/https se shuru).');
+    }catch(e){
+      if(e&&e.message&&!/fetch|network|load|timeout|abort/i.test(e.message))throw e;
+    }
+    if(!short){
+      const d=await postJson('/shorten',{url},30000);
+      short=(d._api||API)+'/s/'+d.code;
+      if(!d.code)throw new Error('Server se galat short link aaya.');
+    }
+    if(!validUrl(short))throw new Error('Server se galat short link aaya.');
     saveHist(url,'Short link');
     const box=$('shortResult');box.className='result show';box.replaceChildren();
     const label=document.createElement('div');label.textContent='Your shortened link is ready:';
@@ -676,10 +893,24 @@ async function dlThumb(url){
 async function speedtest(){
   const btn=$('speedBtn');busy(btn,true,'Speed nap raha hai…');loading('moreResult');
   try{
-    let t0=performance.now();await fetch(API+'/ping');let ping=Math.round(performance.now()-t0);
-    t0=performance.now();const r=await fetch(API+'/speeddata?mb=5');const buf=await r.arrayBuffer();
-    const sec=(performance.now()-t0)/1000,mbps=(buf.byteLength*8/1e6/sec).toFixed(1);
-    showResult('moreResult','<b>🚀 Download speed: '+mbps+' Mbps</b><br>Ping: '+ping+' ms<br>Server se napa gaya hai, asal speed jagah ke hisab se thodi alag ho sakti hai.');
+    let lastErr;
+    for(const base of [API,...SERVERS.filter(u=>u!=API)]){
+      try{
+        let t0=performance.now();
+        const pr=await fetch(base+'/ping',{signal:AbortSignal.timeout(10000)});
+        if(!pr.ok)throw new Error('ping fail');
+        let ping=Math.round(performance.now()-t0);
+        t0=performance.now();
+        const r=await fetch(base+'/speeddata?mb=5',{signal:AbortSignal.timeout(60000)});
+        if(!r.ok)throw new Error('speed fail');
+        const buf=await r.arrayBuffer();
+        const sec=(performance.now()-t0)/1000,mbps=(buf.byteLength*8/1e6/sec).toFixed(1);
+        API=base;setServerStatus('ok','Server ready hai');
+        showResult('moreResult','<b>🚀 Download speed: '+mbps+' Mbps</b><br>Ping: '+ping+' ms<br>Server se napa gaya hai, asal speed jagah ke hisab se thodi alag ho sakti hai.');
+        return;
+      }catch(e){lastErr=e}
+    }
+    throw friendlyError(lastErr);
   }catch(e){showError('moreResult',e,speedtest)}finally{busy(btn,false)}
 }
 
@@ -691,14 +922,33 @@ async function speedtest(){
 $('mainLink').addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();detect()}});
 
 /* Dark / language / PWA */
-function toggleDark(){document.body.classList.toggle('light');localStorage.setItem('ck_dark',document.body.classList.contains('light')?'1':'')}
-if(localStorage.getItem('ck_dark'))document.body.classList.add('light');
+function syncTheme(){document.documentElement.classList.remove('light-pending');const light=document.body.classList.contains('light');
+  $('themeBtn').setAttribute('aria-pressed',light?'true':'false');
+  $('themeBtn').setAttribute('aria-label',light?'Dark mode on karo':'Light mode on karo');
+  document.querySelector('meta[name="theme-color"]').setAttribute('content',light?'#f4f2ff':'#090b14')}
+function toggleDark(){document.body.classList.toggle('light');
+  try{localStorage.setItem('ck_dark',document.body.classList.contains('light')?'1':'')}catch(e){}
+  syncTheme()}
+try{if(localStorage.getItem('ck_dark')||document.documentElement.classList.contains('light-pending'))document.body.classList.add('light')}catch(e){}
+syncTheme();
 let lang=localStorage.getItem('ck_lang')||'hi';
-function applyLang(){document.querySelectorAll('[data-hi]').forEach(el=>el.textContent=el.dataset[lang]);$('langBtn').textContent=lang=='hi'?'EN':'हिंदी'}
+function applyLang(){document.querySelectorAll('[data-hi]').forEach(el=>el.textContent=el.dataset[lang]);$('langBtn').textContent=lang=='hi'?'EN':'हिंदी';document.documentElement.lang=lang}
 function toggleLang(){lang=lang=='hi'?'en':'hi';localStorage.setItem('ck_lang',lang);applyLang()}
 let deferredPrompt;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('installBtn').hidden=false});
-function installApp(){if(deferredPrompt)deferredPrompt.prompt()}
+async function installApp(){if(!deferredPrompt)return;deferredPrompt.prompt();
+  try{const c=await deferredPrompt.userChoice;
+    if(c.outcome=='accepted'){$('installBtn').hidden=true;toast('✅ App install ho raha hai — home screen par dikhega.')}
+    else toast('Koi baat nahi — website se bhi sab kaam hoga.')}catch(e){}
+  deferredPrompt=null}
 
+/* Har URL input: mobile keyboard sahi, paste button ka saaf naam */
+document.querySelectorAll('input[type="url"]').forEach(inp=>{
+  inp.setAttribute('inputmode','url');inp.setAttribute('autocomplete','off');
+  inp.setAttribute('autocapitalize','off');inp.setAttribute('spellcheck','false');
+  const pb=inp.parentElement&&inp.parentElement.querySelector('.paste-btn');
+  if(pb)pb.setAttribute('aria-label','Clipboard se link paste karo'+(inp.getAttribute('aria-label')?' — '+inp.getAttribute('aria-label'):''));
+});
+window.addEventListener('beforeunload',e=>{if(_inflight){e.preventDefault();e.returnValue=''}});
 formatOpts();editOpts();applyLang();renderHist();renderFeatures();renderDirectory();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 </script>

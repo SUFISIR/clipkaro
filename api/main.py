@@ -1,34 +1,169 @@
-import os, re, shutil, subprocess, uuid, glob, json, secrets, string, time, sqlite3, threading
-from fastapi import FastAPI, HTTPException
+import os, re, shutil, subprocess, glob, json, secrets, string, time, sqlite3, threading, functools, contextlib
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response, RedirectResponse
-from pydantic import BaseModel
+from fastapi.responses import FileResponse, Response, RedirectResponse, JSONResponse
+from pydantic import BaseModel, ValidationError
 
 app = FastAPI(title="ClipKaro API")
-app.add_middleware(CORSMiddleware, allow_origins=["https://clipkaro.pages.dev","http://localhost:8000","http://127.0.0.1:8000"], allow_methods=["GET","POST"], allow_headers=["Content-Type"])
-# Rate limiting / spam protection (per IP, in-memory)
-from fastapi import Request
-from fastapi.responses import JSONResponse
-_hits = {}; _lock = threading.Lock()
-HEAVY = ("/shorts","/download","/batch","/edit","/merge","/bgmusic","/thumbnail")
-@app.middleware("http")
-async def rate_limit(request: Request, call_next):
-    if request.method == "POST" and int(request.headers.get("content-length") or 0) > 65536:
-        return JSONResponse({"detail":"Request bahut badi hai."}, status_code=413)
+
+# --- Rate limiting / request-size / security headers ---
+# Buckets are per (client, class): heavy work, light POSTs, speed test, other GETs.
+# NOTE: limits are per instance; the four Render instances each keep their own.
+_buckets = {}; _lock = threading.Lock()
+HEAVY = ("/shorts","/download","/batch","/edit","/merge","/bgmusic","/thumbnail","/info","/unshorten")
+_LIMITS = {"heavy": 12, "light": 30, "speed": 6, "get": 600}
+MAX_BODY = 65536
+
+def _client_ip(request):
+    # X-Forwarded-For is only trusted behind Render's proxy (RENDER env is set
+    # there) or when explicitly enabled. The proxy *appends* the real client,
+    # so the last entry is the trustworthy one; earlier entries are client-
+    # supplied and spoofable. Direct/local traffic uses the socket peer.
+    if os.environ.get("RENDER") or os.environ.get("CLIPKARO_TRUST_PROXY") == "1":
+        xff = request.headers.get("x-forwarded-for") or ""
+        parts = [x.strip() for x in xff.split(",") if x.strip()]
+        if parts:
+            return parts[-1][:64]
+    return request.client.host if request.client else "?"
+
+def _rate_class(request):
+    path = request.url.path
     if request.method == "POST":
-        ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
-        limit = 12 if request.url.path.startswith(HEAVY) else 30
-        now = time.time()
-        with _lock:
-            _hits[ip] = [t for t in _hits.get(ip, []) if now - t < 60]
-            if len(_hits[ip]) >= limit:
-                return JSONResponse({"detail": "Bahut zyada request — 1 minute ruk kar phir try karo."}, status_code=429)
-            _hits[ip].append(now)
-    resp = await call_next(request)
-    resp.headers["X-Content-Type-Options"]="nosniff"; resp.headers["X-Frame-Options"]="DENY"
-    resp.headers["Referrer-Policy"]="no-referrer"; resp.headers["Permissions-Policy"]="camera=(), microphone=(), geolocation=()"
-    return resp
-ROOT = "/tmp/clipkaro"; os.makedirs(ROOT, exist_ok=True)
+        tool_path = path[4:] if path.startswith("/job/") else path
+        return "heavy" if tool_path.startswith(HEAVY) else "light"
+    if path == "/speeddata":
+        return "speed"
+    return "get"
+
+def _rate_ok(ip, cls, now=None):
+    now = time.time() if now is None else now
+    with _lock:
+        if len(_buckets) > 10000:  # bound memory from one-off / spoofed IPs
+            for k in [k for k, v in _buckets.items() if not v or now - v[-1] >= 60]:
+                _buckets.pop(k, None)
+        hits = [t for t in _buckets.get((ip, cls), []) if now - t < 60]
+        if len(hits) >= _LIMITS[cls]:
+            _buckets[(ip, cls)] = hits
+            return False
+        hits.append(now); _buckets[(ip, cls)] = hits
+        return True
+
+class _SecurityMiddleware:
+    """Pure ASGI middleware: body-size cap on the actual stream (chunked
+    bodies have no Content-Length; a bogus header must not 500), per-class
+    rate limiting, and security headers on every response."""
+    def __init__(self, app):
+        self.app = app
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send); return
+        request = Request(scope)
+        async def send_with_headers(msg):
+            if msg["type"] == "http.response.start":
+                headers = list(msg.get("headers", []))
+                present = {k.lower() for k, _ in headers}
+                for k, v in ((b"x-content-type-options", b"nosniff"),
+                             (b"x-frame-options", b"DENY"),
+                             (b"referrer-policy", b"no-referrer"),
+                             (b"permissions-policy", b"camera=(), microphone=(), geolocation=()")):
+                    if k not in present:
+                        headers.append((k, v))
+                msg = dict(msg); msg["headers"] = headers
+            await send(msg)
+        if request.method in ("POST", "PUT", "PATCH"):
+            declared = request.headers.get("content-length")
+            if declared is not None:
+                try:
+                    too_big = int(declared) > MAX_BODY
+                except ValueError:
+                    await JSONResponse({"detail": "Galat request."}, status_code=400)(scope, receive, send_with_headers); return
+                if too_big:
+                    await JSONResponse({"detail": "Request bahut badi hai."}, status_code=413)(scope, receive, send_with_headers); return
+            body = b""
+            while True:
+                msg = await receive()
+                if msg["type"] == "http.disconnect":
+                    return
+                body += msg.get("body", b"")
+                if len(body) > MAX_BODY:
+                    await JSONResponse({"detail": "Request bahut badi hai."}, status_code=413)(scope, receive, send_with_headers); return
+                if not msg.get("more_body"):
+                    break
+            sent = False
+            async def replay():
+                nonlocal sent
+                if not sent:
+                    sent = True
+                    return {"type": "http.request", "body": body, "more_body": False}
+                return await receive()
+            receive = replay
+        if not _rate_ok(_client_ip(request), _rate_class(request)):
+            await JSONResponse({"detail": "Bahut zyada request — 1 minute ruk kar phir try karo."},
+                               status_code=429, headers={"Retry-After": "60"})(scope, receive, send_with_headers); return
+        _cleanup_expired()
+        await self.app(scope, receive, send_with_headers)
+
+app.add_middleware(_SecurityMiddleware)
+
+# CORS added last so it is outermost: 413/429 errors also carry CORS headers
+# and the browser can read the error message.
+app.add_middleware(CORSMiddleware, allow_origins=["https://clipkaro.pages.dev","http://localhost:8000","http://127.0.0.1:8000"], allow_methods=["GET","POST"], allow_headers=["Content-Type"])
+
+@app.exception_handler(Exception)
+async def _unhandled(request: Request, exc: Exception):
+    print("UNHANDLED:", type(exc).__name__, str(exc)[:300], flush=True)
+    return JSONResponse({"detail": "Server par kuch gadbad hui — dobara try karo."}, status_code=500,
+                        headers={"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY"})
+
+ROOT = os.environ.get("CLIPKARO_ROOT", "/tmp/clipkaro")
+if os.path.islink(ROOT):
+    raise RuntimeError("CLIPKARO_ROOT must not be a symlink")
+os.makedirs(ROOT, mode=0o700, exist_ok=True)
+
+# --- Concurrency: at most 2 heavy jobs at once, however they arrive ---
+# Direct POST endpoints and /job/* share this semaphore; previously direct
+# endpoints bypassed it entirely and could spawn unbounded yt-dlp/ffmpeg.
+_job_sem = threading.BoundedSemaphore(2)
+_SLOT_TIMEOUT = 60
+_created = threading.local()  # job dirs created by this thread (failure cleanup)
+
+@contextlib.contextmanager
+def _heavy_slot():
+    if getattr(_created, "slot_held", False):
+        yield; return
+    if not _job_sem.acquire(timeout=_SLOT_TIMEOUT):
+        raise HTTPException(503, "Server busy hai — thodi der baad try karo.")
+    _created.slot_held = True
+    _created.dirs = []
+    try:
+        yield
+    except BaseException:
+        for d in _created.dirs:
+            shutil.rmtree(d, ignore_errors=True)
+        raise
+    finally:
+        _created.slot_held = False
+        _created.dirs = []
+        _job_sem.release()
+
+def _heavy(fn):
+    @functools.wraps(fn)
+    def wrapper(*a, **k):
+        with _heavy_slot():
+            return fn(*a, **k)
+    return wrapper
+
+def _make_job_dir():
+    """128-bit unguessable job id = the capability token for /job and /file."""
+    job = secrets.token_hex(16)
+    d = os.path.join(ROOT, job)
+    os.makedirs(d, mode=0o700, exist_ok=False)
+    dirs = getattr(_created, "dirs", None)
+    if dirs is not None:
+        dirs.append(d)
+    return job, d
+
+_JOB_ID_RE = r"[a-f0-9]{32}"
 
 class ShortsReq(BaseModel):
     url: str; start: str | None = None; end: str | None = None; part: int = 180; quality: int = 1080
@@ -46,26 +181,39 @@ class UrlReq(BaseModel):
     url: str
 
 def secs(t):
-    if not t: return None
-    p = [float(x) for x in t.strip().split(":")]
-    return sum(v * 60 ** i for i, v in enumerate(reversed(p)))
+    if t is None or t == "": return None
+    try:
+        parts = t.strip().split(":")
+        if not 1 <= len(parts) <= 3 or any(not re.fullmatch(r"\d+(?:\.\d+)?", x) for x in parts):
+            raise ValueError
+        values = [float(x) for x in parts]
+        value = sum(v * 60 ** i for i, v in enumerate(reversed(values)))
+        if not __import__("math").isfinite(value) or value < 0:
+            raise ValueError
+        return value
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Time sahi format mein daalo (jaise 1:25 ya 00:01:25).")
 
 def clean_url(url):
     # YouTube share params (?is=, ?si=, feature=) hatao — kabhi extractor atakta hai
     from urllib.parse import urlparse, parse_qs, urlencode
     p = urlparse(url.strip())
-    if "youtube" in (p.hostname or "") or (p.hostname or "").endswith("youtu.be"):
+    host = (p.hostname or "").lower()
+    if host == "youtube.com" or host.endswith(".youtube.com") or host in ("youtu.be", "www.youtu.be"):
         keep = {k: v for k, v in parse_qs(p.query).items() if k in ("v", "list", "t")}
         return p._replace(query=urlencode(keep, doseq=True)).geturl()
     return url.strip()
 
 def guard_url(url):
     from urllib.parse import urlparse as _u
-    url=(url or "").strip()
-    if len(url)>2048 or not url.startswith(("http://","https://")): raise HTTPException(400,"Sahi link daalo (http/https).")
-    pp=_u(url)
-    if pp.username or pp.password: raise HTTPException(400,"Password wala link nahi chalega.")
-    if not _public_host(url): raise HTTPException(400,"Private/local address wala link nahi chalega.")
+    url = (url or "").strip()
+    if len(url) > 2048 or not re.match(r"https?://", url, re.I):
+        raise HTTPException(400, "Sahi link daalo (http/https).")
+    if any(ord(c) <= 32 or ord(c) == 127 for c in url) or "\\" in url:
+        raise HTTPException(400, "Sahi link daalo (http/https).")
+    pp = _u(url)
+    if pp.username or pp.password: raise HTTPException(400, "Password wala link nahi chalega.")
+    if not _public_host(url): raise HTTPException(400, "Private/local address wala link nahi chalega.")
     return url
 YT_ARGS = ["-4", "--proxy", "socks5://127.0.0.1:1080", "--js-runtimes", "deno",
            "--extractor-args", "youtube:player_client=mweb,tv,web_safari"]
@@ -81,14 +229,25 @@ def _set_prog(pct, stage):
 
 def run(cmd, timeout=600):
     # Stream output taaki real % progress mile (yt-dlp download %, ffmpeg time)
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
-    lines = []
+    proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
+    lines = []; _stored = 0
     import signal as _sig2
-    _timer = threading.Timer(timeout, lambda: (os.killpg(proc.pid, _sig2.SIGKILL) if proc.poll() is None else None))
+    timed_out = threading.Event()
+    def _kill_on_deadline():
+        if proc.poll() is None:
+            timed_out.set()
+            try: os.killpg(proc.pid, _sig2.SIGKILL)
+            except Exception:
+                try: proc.kill()
+                except Exception: pass
+    _timer = threading.Timer(timeout, _kill_on_deadline)
     _timer.daemon=True; _timer.start()
     try:
         for line in proc.stdout:
-            lines.append(line)
+            lines.append(line); _stored += len(line)
+            if _stored > 5_000_000:  # keep memory bounded; tail has the error
+                del lines[:len(lines) // 2]
+                _stored = sum(len(x) for x in lines)
             m = re.search(r"\[download\]\s+([\d.]+)%", line)
             if m: _set_prog(float(m.group(1)) * 0.8, "Download ho raha hai")
             elif "time=" in line and getattr(_prog, "duration", None):
@@ -96,11 +255,13 @@ def run(cmd, timeout=600):
                 if t:
                     cur = int(t.group(1))*3600 + int(t.group(2))*60 + float(t.group(3))
                     _set_prog(80 + 19 * min(cur / _prog.duration, 1), "Video ban raha hai")
-        proc.wait(timeout=30); _timer.cancel()
+        proc.wait(timeout=30)
     except subprocess.TimeoutExpired:
-        import signal as _sig
-        try: os.killpg(proc.pid, _sig.SIGKILL)
-        except Exception: proc.kill()
+        _kill_on_deadline()
+        proc.wait(timeout=5)
+    finally:
+        _timer.cancel()
+    if timed_out.is_set():
         raise HTTPException(504, "Kaam mein bahut time laga — chhota link/part try karo.")
     class R: pass
     r = R(); r.returncode = proc.returncode; r.stdout = "".join(lines); r.stderr = ""
@@ -117,8 +278,12 @@ def run(cmd, timeout=600):
 
 def ytdlp(url, d, extra, playlist=False):
     url = clean_url(guard_url(url))
+    # NOTE: yt-dlp/extractor redirects and media CDNs cannot be IP-pinned the
+    # way _safe_http_get pins our own fetches; the entry URL is validated by
+    # guard_url and downloads are size/time capped as mitigation.
     base = ["yt-dlp", "--newline", "-N", "8", "--http-chunk-size", "10M", "--retries", "10",
-            "--fragment-retries", "10"] + ([] if playlist else ["--no-playlist"]) + extra
+            "--fragment-retries", "10", "--socket-timeout", "30",
+            "--max-filesize", os.environ.get("CLIPKARO_MAX_FILESIZE", "1024M")] + ([] if playlist else ["--no-playlist"]) + extra
     try:
         return run(base + YT_ARGS + [url])
     except HTTPException as e:
@@ -128,46 +293,61 @@ def ytdlp(url, d, extra, playlist=False):
         return run(base + YT_FALLBACK + [url])
 
 def yt_id(url):
-    m = re.search(r"(?:youtu\.be/|youtube\.com/(?:watch\?v=|shorts/|live/|embed/))([A-Za-z0-9_-]{11})", url)
-    return m.group(1) if m else None
+    from urllib.parse import urlparse as _u, parse_qs as _pq
+    try:
+        p = _u(url); host = (p.hostname or "").lower()
+    except Exception:
+        return None
+    vid = None
+    if host in ("youtu.be", "www.youtu.be"):
+        vid = p.path.lstrip("/").split("/")[0]
+    elif host == "youtube.com" or host.endswith(".youtube.com"):
+        m = re.match(r"/(?:shorts|live|embed)/([A-Za-z0-9_-]{11})", p.path)
+        vid = m.group(1) if m else (_pq(p.query).get("v") or [None])[0]
+    return vid if vid and re.fullmatch(r"[A-Za-z0-9_-]{11}", vid) else None
 
 def invidious_fetch(url, d, height=1080, name="source", audio_only=False):
-    """YouTube bot-wall fallback: Invidious instance se stream lekar download."""
-    import urllib.request, json as _json
+    """YouTube bot-wall fallback: Invidious instance se stream lekar download.
+    Instance list, API replies and stream URLs are all third-party controlled,
+    so every fetch goes through the pinned, redirect-validating safe fetcher
+    with size caps (no curl -L to wherever it is told)."""
     vid = yt_id(url)
     if not vid: raise HTTPException(502, "YouTube ne server ko roka — chat mein link bhejo.")
     instances = ["https://yt.chocolatemoo53.com"]
     try:
-        req = urllib.request.Request("https://api.invidious.io/instances.json", headers={"User-Agent": "ClipKaro/1.0"})
-        data = _json.loads(urllib.request.urlopen(req, timeout=15).read())
-        instances += [x[1]["uri"] for x in data if x[1].get("type") == "https" and x[1].get("api")]
+        data = json.loads(_safe_fetch_bytes(
+            "https://api.invidious.io/instances.json", timeout=15, max_bytes=2_000_000))
+        instances += [x[1]["uri"] for x in data
+                      if isinstance(x, list) and len(x) > 1 and isinstance(x[1], dict)
+                      and x[1].get("type") == "https" and x[1].get("api")
+                      and isinstance(x[1].get("uri"), str)]
     except Exception: pass
-    for inst in dict.fromkeys(instances):
+    for inst in dict.fromkeys(instances[:12]):
         try:
-            req = urllib.request.Request(f"{inst}/api/v1/videos/{vid}?fields=title,adaptiveFormats",
-                                         headers={"User-Agent": "ClipKaro/1.0"})
-            info = _json.loads(urllib.request.urlopen(req, timeout=30).read())
+            info = json.loads(_safe_fetch_bytes(
+                f"{inst.rstrip('/')}/api/v1/videos/{vid}?fields=title,adaptiveFormats",
+                timeout=30, max_bytes=2_000_000))
             fmts = info.get("adaptiveFormats") or []
             def hgt(f):
                 m = re.match(r"(\d+)p", f.get("qualityLabel") or "")
                 return int(m.group(1)) if m else 0
-            audios = [f for f in fmts if (f.get("type") or "").startswith("audio/mp4")]
+            audios = [f for f in fmts if (f.get("type") or "").startswith("audio/mp4") and f.get("url")]
             audio = max(audios, key=lambda f: int(f.get("bitrate") or 0), default=None)
             if not audio: continue
             if audio_only:
                 tmp = os.path.join(d, "tmp-audio.m4a")
-                run(["curl", "-sL", "--retry", "3", "-o", tmp, audio["url"]])
+                _safe_download(audio["url"], tmp, max_bytes=512_000_000)
                 out = os.path.join(d, "out-audio.mp3")
                 run(["ffmpeg", "-y", "-i", tmp, "-c:a", "libmp3lame", "-q:a", "0", out])
                 os.remove(tmp)
                 return out
-            videos = [f for f in fmts if (f.get("type") or "").startswith("video/mp4") and 0 < hgt(f) <= height]
+            videos = [f for f in fmts if (f.get("type") or "").startswith("video/mp4") and f.get("url") and 0 < hgt(f) <= height]
             if not videos: continue
             video = max(videos, key=hgt)
             print(f"Invidious fallback {inst} {hgt(video)}p", flush=True)
             vp, ap = os.path.join(d, "tmp-v.mp4"), os.path.join(d, "tmp-a.m4a")
-            run(["curl", "-sL", "--retry", "3", "-o", vp, video["url"]])
-            run(["curl", "-sL", "--retry", "3", "-o", ap, audio["url"]])
+            _safe_download(video["url"], vp, max_bytes=1_024_000_000)
+            _safe_download(audio["url"], ap, max_bytes=512_000_000)
             out = os.path.join(d, name + ".mp4")
             run(["ffmpeg", "-y", "-i", vp, "-i", ap, "-c", "copy", "-movflags", "+faststart", out])
             os.remove(vp); os.remove(ap)
@@ -189,30 +369,41 @@ def fetch(url, d, height=1080, name="source"):
     return v[0]
 
 def listing(d, job):
-    files = []
+    from urllib.parse import quote
+    base = os.path.realpath(d); files = []
     for p in sorted(glob.glob(d + "/**/out*", recursive=True)):
-        files.append({"name": os.path.basename(p), "size_mb": round(os.path.getsize(p) / 1e6, 2),
-                      "url": f"/file/{job}/{os.path.relpath(p, d)}"})
+        rp = os.path.realpath(p)
+        if os.path.commonpath([base, rp]) != base or not os.path.isfile(rp):
+            continue  # symlink escaping the job dir, or a directory
+        if not os.path.basename(p).startswith("out-"):
+            continue
+        files.append({"name": os.path.basename(p), "size_mb": round(os.path.getsize(rp) / 1e6, 2),
+                      "url": f"/file/{job}/" + quote(os.path.relpath(p, d))})
     return {"files": files}
 
+_health_cache = None
 @app.get("/health")
 def health():
-    def ver(c):
-        try: return subprocess.run(c, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
-        except Exception: return None
-    return {"ok": True, "yt_dlp": ver(["yt-dlp", "--version"]),
-            "deno": ver(["deno", "--version"])}
+    global _health_cache
+    if _health_cache is None:
+        def ver(c):
+            try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
+            except Exception: return None
+        _health_cache = {"ok": True, "yt_dlp": ver(["yt-dlp", "--version"]),
+                         "deno": ver(["deno", "--version"])}
+    return _health_cache
 
 @app.post("/shorts")
+@_heavy
 def shorts(req: ShortsReq):
-    if not req.url.startswith("http"): raise HTTPException(400, "Sahi link daalo.")
-    job = uuid.uuid4().hex[:12]; d = os.path.join(ROOT, job); os.makedirs(d)
+    guard_url(req.url)
+    job, d = _make_job_dir()
     src = fetch(req.url, d, req.quality)
     dur = float(run(["ffprobe", "-v", "quiet", "-show_entries", "format=duration",
                      "-of", "csv=p=0", src]).stdout.strip() or 0)
     req.part = min(max(req.part, 10), 180)  # YouTube Shorts max 3 min
     s, e = secs(req.start) or 0, secs(req.end) or dur
-    if e <= s: raise HTTPException(400, "End time start se bada rakho.")
+    if s < 0 or e <= s: raise HTTPException(400, "End time start se bada rakho.")
     if (req.start or req.end) and e - s > 180: raise HTTPException(400, "Shorts clip zyada se zyada 3 minute (180s) ki hogi.")
     if dur and s >= dur: raise HTTPException(400, "Start time video ki length se bahar hai.")
     spans = [(s, e)] if (req.start or req.end) else \
@@ -227,9 +418,10 @@ def shorts(req: ShortsReq):
     return listing(d, job)
 
 @app.post("/download")
+@_heavy
 def download(req: DlReq):
-    if not req.url.startswith("http"): raise HTTPException(400, "Sahi link daalo.")
-    job = uuid.uuid4().hex[:12]; d = os.path.join(ROOT, job); os.makedirs(d)
+    guard_url(req.url)
+    job, d = _make_job_dir()
     if req.type == "audio":
         br = min(max(int(req.bitrate or 320), 64), 320)
         try:
@@ -247,17 +439,28 @@ def download(req: DlReq):
         shutil.move(src, os.path.join(d, "out-video" + os.path.splitext(src)[1]))
     return listing(d, job)
 
+_FILE_EXTS = {".mp4", ".mp3", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".webm", ".m4a", ".mov", ".mkv"}
 @app.get("/file/{job}/{name:path}")
 def file(job: str, name: str):
-    base = os.path.realpath(os.path.join(ROOT, os.path.basename(job)))
+    if not re.fullmatch(_JOB_ID_RE, job):
+        raise HTTPException(404, "File nahi mila.")
+    parts = name.split("/")
+    if (not name or "\\" in name or len(parts) > 3
+            or any(part in ("", ".", "..") for part in parts)
+            or not parts[-1].startswith("out-")
+            or os.path.splitext(parts[-1])[1].lower() not in _FILE_EXTS):
+        raise HTTPException(404, "File nahi mila.")
+    base = os.path.realpath(os.path.join(ROOT, job))
     p = os.path.realpath(os.path.join(base, name))
-    if os.path.commonpath([base, p]) != base: raise HTTPException(400, "Galat path.")
-    if not os.path.exists(p): raise HTTPException(404, "File gayab hai, dobara banao.")
-    return FileResponse(p, filename=os.path.basename(name), headers={"Cache-Control": "public, max-age=86400", "Accept-Ranges": "bytes"})
+    if os.path.commonpath([base, p]) != base or not os.path.isfile(p):
+        raise HTTPException(404, "File nahi mila.")
+    safe_name = re.sub(r'[^\w.\- ]', "_", os.path.basename(name)) or "download"
+    return FileResponse(p, filename=safe_name,
+                        headers={"Cache-Control": "private, no-store", "Accept-Ranges": "bytes"})
 
 
 # --- Link unshortener: follows ad-redirect loops server-side ---
-import urllib.request, urllib.error, base64, html as _html, ipaddress, socket
+import base64, html as _html, ipaddress, socket
 from urllib.parse import urlparse, urljoin, parse_qs, unquote
 SHORTENERS = {"bit.ly","tinyurl.com","t.co","goo.gl","ow.ly","is.gd","buff.ly","cutt.ly","rebrand.ly","shorturl.at","rb.gy","tiny.cc","s.id","bl.ink","lnkd.in","youtu.be","fb.watch","amzn.to","geni.us"}
 # Ad / paid-link / tracker gateways: user ko fake ad page dikha kar ghumate hain
@@ -267,26 +470,175 @@ TRACK_PARAMS = {"utm_source","utm_medium","utm_campaign","utm_term","utm_content
 UNWRAP_PARAMS = ("url","u","target","dest","destination","redirect","redirect_url","redirecturl","to","link","out","go","r","q","href","next","return","returnurl","continue")
 class UnshortenReq(BaseModel):
     url: str
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a, **k): return None
-
 def _host(u): return (urlparse(u).hostname or "").lower()
 def _kind(u):
     h=_host(u)
     if h in AD_HOSTS or h.endswith(AD_SUFFIXES): return "ad"
     if h in SHORTENERS: return "shortener"
     return "site"
-def _public_host(u):
-    """SSRF guard: private/local address par server se request mat bhejo."""
-    h=_host(u)
-    if not h or h in ("localhost",) or h.endswith((".local",".internal")): return False
+def _ip_is_public(ip):
+    # Unwrap transition/mapped forms so e.g. ::ffff:127.0.0.1 or 6to4/Teredo
+    # embedding a private IPv4 cannot slip through as "global" IPv6.
+    for embedded in (getattr(ip, "ipv4_mapped", None), getattr(ip, "sixtofour", None)):
+        if embedded is not None:
+            ip = embedded
+    teredo = getattr(ip, "teredo", None)
+    if teredo is not None and not _ip_is_public(teredo[0]):
+        return False
+    return bool(ip.is_global and not (ip.is_loopback or ip.is_link_local or ip.is_multicast
+                                       or ip.is_private or ip.is_reserved or ip.is_unspecified))
+
+def _resolve_public(u):
+    """Validate a URL and resolve its host. Returns (parsed, host_ascii, [ips])
+    only if *every* resolved address is public, else None. Callers that fetch
+    must connect to one of these IPs (see _safe_http_get) so DNS cannot be
+    rebound to a private address between check and connect."""
     try:
-        for info in socket.getaddrinfo(h, None):
-            ip=ipaddress.ip_address(info[4][0])
-            bad=[ipaddress.ip_network(n) for n in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8","169.254.0.0/16","0.0.0.0/8","::1/128","fc00::/7","fe80::/10")]
-            if any(ip in n for n in bad) or ip.is_loopback or ip.is_link_local or ip.is_multicast: return False
-    except Exception: return False
-    return True
+        parsed = urlparse(u)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return None
+        if parsed.username or parsed.password:
+            return None
+        port = parsed.port
+        if port is not None and port not in (80, 443):
+            return None
+        h = parsed.hostname.rstrip(".").lower()
+        if not h or "%" in h or "_" in h:
+            return None
+        if h == "localhost" or h.endswith((".localhost", ".local", ".internal", ".home", ".lan")):
+            return None
+        try:
+            addresses = [ipaddress.ip_address(h)]
+            host_ascii = h
+        except ValueError:
+            # Alternate IPv4 spellings (2130706433, 0x7f000001, 0177.0.0.1,
+            # 127.1) are parsed as loopback by resolvers/curl/yt-dlp but are
+            # not valid ip_address() input: reject numeric-looking hosts.
+            if all(re.fullmatch(r"0x[0-9a-f]+|[0-9]+", label) for label in h.split(".")):
+                return None
+            host_ascii = h.encode("idna").decode("ascii")
+            addresses = [ipaddress.ip_address(info[4][0])
+                         for info in socket.getaddrinfo(host_ascii, None, type=socket.SOCK_STREAM)]
+        if not addresses or not all(_ip_is_public(ip) for ip in addresses):
+            return None
+        # De-duplicate, keep resolver order.
+        return parsed, host_ascii, list(dict.fromkeys(addresses))
+    except (ValueError, UnicodeError, OSError):
+        return None
+
+def _public_host(u):
+    """Reject local, reserved and non-web destinations before server-side requests."""
+    return _resolve_public(u) is not None
+
+def _safe_http_get(url, timeout=12, max_bytes=262144, stream_to=None, deadline_s=None):
+    """One HTTP(S) GET, pinned to a validated public IP (DNS-rebinding proof),
+    TLS verified against the real hostname, no redirect following, body capped.
+    Returns (status, headers_lowercase_dict, body_bytes_or_bytes_written)."""
+    import http.client, ssl
+    resolved = _resolve_public(url)
+    if resolved is None:
+        raise HTTPException(400, "Private/local address wala link nahi chalega.")
+    parsed, host_ascii, addresses = resolved
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    path = parsed.path or "/"
+    if parsed.query:
+        path += "?" + parsed.query
+    last_err = None
+    for ip in addresses[:4]:
+        conn = None
+        try:
+            raw = socket.create_connection((str(ip), port), timeout=timeout)
+            if parsed.scheme == "https":
+                raw = ssl.create_default_context().wrap_socket(raw, server_hostname=host_ascii)
+            conn = http.client.HTTPConnection(host_ascii, port, timeout=timeout)
+            conn.sock = raw
+            host_hdr = f"[{host_ascii}]" if ":" in host_ascii else host_ascii
+            conn.request("GET", path, headers={
+                "Host": host_hdr,
+                "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36",
+                "Accept": "text/html,application/json,*/*",
+                "Accept-Encoding": "identity",
+                "Connection": "close"})
+            resp = conn.getresponse()
+            headers = {k.lower(): v for k, v in resp.getheaders()}
+            declared = headers.get("content-length")
+            if declared and declared.isdigit() and int(declared) > max_bytes:
+                raise HTTPException(400, "File bahut badi hai.")
+            # Stream chunk-by-chunk with an overall deadline so a trickling
+            # server cannot hold the thread indefinitely. Redirect/error
+            # bodies are never written to the destination file.
+            started = time.time(); chunks = []; total = 0
+            if deadline_s is None: deadline_s = 600 if stream_to else max(30, timeout * 3)
+            fh = open(stream_to, "wb") if (stream_to is not None and resp.status == 200) else None
+            try:
+                while True:
+                    if time.time() - started > deadline_s:
+                        raise HTTPException(504, "Download mein bahut time laga.")
+                    chunk = resp.read(262144)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if fh is not None:
+                        if total > max_bytes:
+                            raise HTTPException(400, "File bahut badi hai.")
+                        fh.write(chunk)
+                    elif stream_to is None:
+                        if total > max_bytes:
+                            chunks.append(chunk[:max_bytes - (total - len(chunk))])
+                            break
+                        chunks.append(chunk)
+                    elif total > 262144:
+                        break  # redirect/error body: discard, capped
+            finally:
+                if fh is not None:
+                    fh.close()
+            if stream_to is not None:
+                return resp.status, headers, total if resp.status == 200 else 0
+            return resp.status, headers, b"".join(chunks)
+        except HTTPException:
+            raise
+        except Exception as e:  # try the next validated address
+            last_err = e
+        finally:
+            if conn is not None:
+                try: conn.close()
+                except Exception: pass
+    raise OSError(f"connect failed: {last_err}")
+
+def _safe_fetch(url, timeout=12, max_bytes=262144, stream_to=None, max_redirects=5):
+    """Follow redirects with _safe_http_get, re-validating + re-pinning every
+    hop so a public URL cannot redirect the server into a private address.
+    Returns (status, headers, body). When stream_to is set, a redirect hop's
+    body is discarded and only the final response is written to disk."""
+    cur = url
+    for _ in range(max_redirects + 1):
+        if not _public_host(cur):
+            raise HTTPException(400, "Private/local address wala link nahi chalega.")
+        status, headers, body = _safe_http_get(cur, timeout=timeout, max_bytes=max_bytes,
+                                               stream_to=stream_to)
+        loc = headers.get("location")
+        if status in (301, 302, 303, 307, 308) and loc:
+            cur = urljoin(cur, loc)
+            continue
+        return status, headers, body
+    raise HTTPException(400, "Bahut zyada redirect — link roka gaya.")
+
+def _safe_fetch_bytes(url, timeout=12, max_bytes=262144, max_redirects=5):
+    status, headers, body = _safe_fetch(url, timeout=timeout, max_bytes=max_bytes,
+                                        max_redirects=max_redirects)
+    if status != 200:
+        raise OSError(f"HTTP {status}")
+    return body
+
+def _safe_download(url, dest, max_bytes, timeout=30):
+    status, headers, written = _safe_fetch(url, timeout=timeout, max_bytes=max_bytes,
+                                           stream_to=dest)
+    if status != 200:
+        try: os.remove(dest)
+        except Exception: pass
+        raise OSError(f"HTTP {status}")
+    return written
+
 def _maybe_url(v):
     v=unquote((v or "").strip())
     if v.startswith(("http://","https://")): return v
@@ -322,11 +674,13 @@ def _html_next(body, base):
     return None, None
 
 @app.post("/unshorten")
+@_heavy
 def unshorten(req: UnshortenReq):
     url=req.url.strip()
-    if not url.startswith("http"): url="https://"+url
+    if len(url) > 2048 or any(ord(c) <= 32 or ord(c) == 127 for c in url) or "\\" in url:
+        raise HTTPException(400, "Sahi link daalo (http/https).")
+    if not re.match(r"https?://", url, re.I): url="https://"+url
     hops, seen, cur, via, blocked = [], set(), url, "start", None
-    opener=urllib.request.build_opener(_NoRedirect)
     for _ in range(25):  # ad loop lamba hota hai — poora rasta follow karo
         if cur in seen:
             blocked="loop"; hops.append({"url":cur,"kind":_kind(cur),"via":via,"status":None,"note":"yahi link dobara aa gaya (loop)"}); break
@@ -339,19 +693,13 @@ def unshorten(req: UnshortenReq):
         if inner and hop["kind"] in ("ad","shortener"):
             cur, via = inner, "hidden-param"; continue
         try:
-            r=opener.open(urllib.request.Request(cur, headers={
-                "User-Agent":"Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36",
-                "Accept":"text/html,*/*"}), timeout=12)
-            hop["status"]=r.status
-            body=r.read(262144).decode("utf-8","ignore") if "html" in (r.headers.get("Content-Type") or "") else ""
-        except urllib.error.HTTPError as e:
-            hop["status"]=e.code
-            loc=e.headers.get("Location")
-            if e.code in (301,302,303,307,308) and loc:
-                cur, via = urljoin(cur,loc), f"http-{e.code}"; continue
-            try: body=e.read(262144).decode("utf-8","ignore")
-            except Exception: body=""
-            if e.code in (401,403): blocked="login-or-blocked"
+            status, headers, raw = _safe_http_get(cur, timeout=12, max_bytes=262144)
+            hop["status"]=status
+            loc=headers.get("location")
+            if status in (301,302,303,307,308) and loc:
+                cur, via = urljoin(cur,loc), f"http-{status}"; continue
+            body=raw.decode("utf-8","ignore") if "html" in (headers.get("content-type") or "") else ""
+            if status in (401,403): blocked="login-or-blocked"
         except Exception:
             blocked="unreachable"; hop["note"]="link khula nahi"; break
         low=body.lower()
@@ -373,6 +721,7 @@ def unshorten(req: UnshortenReq):
     if blocked=="ad-timer": warn.append("Ad timer wala link hai — timer khatam hue bina asli link nahi milta")
     if blocked=="loop": warn.append("Link loop mein ghoom raha hai — asli jagah tak nahi pahuncha")
     if blocked=="login-or-blocked": warn.append("Site ne server ko roka (login/block) — aage ka rasta nahi dikha")
+    if blocked=="private": warn.append("Link private/local address ki taraf ja raha tha — server ne use khola nahi, tum bhi mat kholo")
     if re.fullmatch(r"[\d.]+", host): warn.append("IP address wala link hai — khatarnak ho sakta hai")
     if "xn--" in host: warn.append("Naam nakli jaisa lagta hai (punycode) — dhyan se")
     if len(hops)>5: warn.append(f"Bahut zyada redirect ({len(hops)-1}) — shak hai")
@@ -385,9 +734,10 @@ def unshorten(req: UnshortenReq):
 
 # --- Extra tools: batch, thumbnail, edit, merge, bg music, shortener, speed ---
 def _job():
-    job = uuid.uuid4().hex[:12]; d = os.path.join(ROOT, job); os.makedirs(d); return job, d
+    return _make_job_dir()
 
 @app.post("/batch")
+@_heavy
 def batch(req: BatchReq):
     if len(req.urls) > 5: raise HTTPException(400, "Ek baar mein zyada se zyada 5 link.")
     urls = [guard_url(u) for u in req.urls if u.strip()]
@@ -408,28 +758,31 @@ def batch(req: BatchReq):
     out = listing(d, job); out["errors"] = errors; return out
 
 @app.post("/thumbnail")
+@_heavy
 def thumbnail(req: UrlReq):
     guard_url(req.url); job, d = _job()
     # FAST PATH: YouTube thumbnail seedha i.ytimg.com se — yt-dlp extraction nahi (52s -> ~1s)
     vid = yt_id(req.url)
     if vid:
-        import urllib.request as _u
         for name in ("maxresdefault", "sddefault", "hqdefault"):
             try:
-                data = _u.urlopen(f"https://i.ytimg.com/vi/{vid}/{name}.jpg", timeout=10).read()
+                data = _safe_fetch_bytes(f"https://i.ytimg.com/vi/{vid}/{name}.jpg",
+                                         timeout=10, max_bytes=5_000_000)
                 if len(data) > 5000:
-                    open(os.path.join(d, "out-thumbnail-hd.jpg"), "wb").write(data)
+                    with open(os.path.join(d, "out-thumbnail-hd.jpg"), "wb") as fh: fh.write(data)
                     return listing(d, job)
             except Exception: pass
-    # Generic: page ka og:image (tez), warna yt-dlp kam retries ke saath
+    # Generic: page ka og:image (tez), warna yt-dlp kam retries ke saath.
+    # Both the page fetch (redirects!) and the og:image URL (page-controlled)
+    # go through the pinned, hop-validating fetcher with size caps.
     try:
-        import urllib.request as _u
-        html = _u.urlopen(_u.Request(req.url, headers={"User-Agent": "Mozilla/5.0"}), timeout=8).read(400000).decode("utf-8", "ignore")
-        m = re.search(r'property="og:image"[^>]*content="([^"]+)"', html) or re.search(r'content="([^"]+)"[^>]*property="og:image"', html)
+        page = _safe_fetch_bytes(req.url, timeout=8, max_bytes=400000).decode("utf-8", "ignore")
+        m = re.search(r'property="og:image"[^>]*content="([^"]+)"', page) or re.search(r'content="([^"]+)"[^>]*property="og:image"', page)
         if m:
-            data = _u.urlopen(_u.Request(m.group(1).replace("&amp;", "&"), headers={"User-Agent": "Mozilla/5.0"}), timeout=10).read()
+            img_url = urljoin(req.url, _html.unescape(m.group(1)))
+            data = _safe_fetch_bytes(img_url, timeout=10, max_bytes=5_000_000)
             if len(data) > 3000:
-                open(os.path.join(d, "out-thumbnail.jpg"), "wb").write(data)
+                with open(os.path.join(d, "out-thumbnail.jpg"), "wb") as fh: fh.write(data)
                 return listing(d, job)
     except Exception: pass
     ytdlp(req.url, d, ["--skip-download", "--write-thumbnail", "--convert-thumbnails", "jpg",
@@ -439,10 +792,14 @@ def thumbnail(req: UrlReq):
     return out
 
 @app.post("/edit")
+@_heavy
 def edit(req: EditReq):
+    guard_url(req.url)
     job, d = _job(); src = fetch(req.url, d, 1080)
     a, b = secs(req.start), secs(req.end)
-    pre = (["-ss", str(a)] if a else []) + (["-to", str(b)] if b else [])
+    if a is not None and b is not None and b <= a:
+        raise HTTPException(400, "End time start se bada rakho.")
+    pre = (["-ss", str(a)] if a else []) + (["-to", str(b)] if b is not None else [])
     enc = ["-c:v", "libx264", "-crf", "24", "-preset", "ultrafast", "-threads", "1",
            "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart"]
     if req.action == "speed":
@@ -466,7 +823,10 @@ def edit(req: EditReq):
     os.remove(src); return listing(d, job)
 
 def _has_audio(src):
-    r=subprocess.run(["ffprobe","-v","quiet","-select_streams","a","-show_entries","stream=index","-of","csv=p=0",src],capture_output=True,text=True)
+    try:
+        r=subprocess.run(["ffprobe","-v","quiet","-select_streams","a","-show_entries","stream=index","-of","csv=p=0",src],capture_output=True,text=True,timeout=15)
+    except subprocess.TimeoutExpired:
+        raise HTTPException(504, "Media jaanch mein time lag gaya — dobara try karo.")
     return bool(r.stdout.strip())
 def _norm(src, d, name):
     out = os.path.join(d, name + ".mp4")
@@ -481,7 +841,9 @@ def _norm(src, d, name):
     return out
 
 @app.post("/merge")
+@_heavy
 def merge(req: MergeReq):
+    guard_url(req.url1); guard_url(req.url2)
     job, d = _job()
     v1 = _norm(fetch(req.url1, d, 1080, "src1"), d, "n1")
     v2 = _norm(fetch(req.url2, d, 1080, "src2"), d, "n2")
@@ -494,7 +856,9 @@ def merge(req: MergeReq):
     return listing(d, job)
 
 @app.post("/bgmusic")
+@_heavy
 def bgmusic(req: BgReq):
+    guard_url(req.url); guard_url(req.music_url)
     job, d = _job(); src = fetch(req.url, d, 1080)
     ytdlp(req.music_url, d, ["-x", "--audio-format", "mp3", "--audio-quality", "192K",
                              "-o", os.path.join(d, "music.%(ext)s")])
@@ -513,39 +877,33 @@ def bgmusic(req: BgReq):
              "-movflags", "+faststart", os.path.join(d, "out-bgmusic.mp4")])
     os.remove(src); os.remove(mus[0]); return listing(d, job)
 
-_DB = os.path.join(ROOT, "clipkaro.db")
+_db_lock = threading.Lock()
 def _db():
-    c = sqlite3.connect(_DB)
+    c = sqlite3.connect(os.path.join(ROOT, "clipkaro.db"), timeout=5)
     c.execute("CREATE TABLE IF NOT EXISTS shortlinks(code TEXT PRIMARY KEY, url TEXT, created INTEGER)")
     return c
 @app.post("/shorten")
 def shorten(req: UrlReq):
-    url = req.url.strip()
-    if len(url) > 2048 or not url.startswith(("http://", "https://")):
-        raise HTTPException(400, "Sahi link daalo (http/https se shuru).")
-    from urllib.parse import urlparse as _up
-    pp = _up(url)
-    if pp.username or pp.password:
-        raise HTTPException(400, "Password wala link short nahi hoga.")
-    _h = (pp.hostname or "").lower()
-    if not _h or _h == "localhost" or _h.endswith((".local", ".internal")) or re.fullmatch(r"(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.)[\d.]+", _h):
-        raise HTTPException(400, "Private/local address ka chhota link nahi banega.")
+    url = guard_url(req.url)
     if re.search(r"\.(exe|apk|scr|bat|msi)(\?|$)", url, re.I):
         raise HTTPException(400, "Program file wala link short nahi hoga (abuse rokne ke liye).")
-    c = _db()
-    row = c.execute("SELECT code FROM shortlinks WHERE url=?", (url,)).fetchone()
-    if row: return {"code": row[0], "url": url}
-    for _ in range(20):
-        code = "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(6))
-        try:
-            c.execute("INSERT INTO shortlinks VALUES(?,?,?)", (code, url, int(time.time()))); c.commit()
-            return {"code": code, "url": url}
-        except sqlite3.IntegrityError:
-            continue
+    with _db_lock, contextlib.closing(_db()) as c:
+        row = c.execute("SELECT code FROM shortlinks WHERE url=?", (url,)).fetchone()
+        if row: return {"code": row[0], "url": url}
+        for _ in range(20):
+            code = "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(8))
+            try:
+                c.execute("INSERT INTO shortlinks VALUES(?,?,?)", (code, url, int(time.time()))); c.commit()
+                return {"code": code, "url": url}
+            except sqlite3.IntegrityError:
+                continue
     raise HTTPException(500, "Chhota link nahi ban paya, dobara try karo.")
 @app.get("/s/{code}")
 def short_go(code: str):
-    row = _db().execute("SELECT url FROM shortlinks WHERE code=?", (code,)).fetchone()
+    if not re.fullmatch(r"[A-Za-z0-9]{4,16}", code):
+        raise HTTPException(404, "Ye chhota link nahi mila.")
+    with _db_lock, contextlib.closing(_db()) as c:
+        row = c.execute("SELECT url FROM shortlinks WHERE code=?", (code,)).fetchone()
     if not row: raise HTTPException(404, "Ye chhota link nahi mila (muft server restart par purane link mit sakte hain).")
     return RedirectResponse(row[0], status_code=302)
 
@@ -558,6 +916,7 @@ def speeddata(mb: int = 5):
                     headers={"Cache-Control": "no-store"})
 
 @app.post("/info")
+@_heavy
 def info(req: UrlReq):
     url = clean_url(guard_url(req.url))
     for args in (YT_ARGS, YT_FALLBACK):
@@ -573,10 +932,46 @@ def info(req: UrlReq):
 
 
 
+# --- Cleanup: expired job dirs/records, stale rate buckets (throttled) ---
+_last_cleanup = 0.0
+def _cleanup_expired(force=False):
+    global _last_cleanup
+    now = time.time()
+    if not force and now - _last_cleanup < 600:
+        return
+    _last_cleanup = now
+    try:
+        for dname in os.listdir(ROOT):
+            if not re.fullmatch(r"[a-f0-9]{12,32}", dname):
+                continue
+            dp = os.path.join(ROOT, dname)
+            try:
+                if now - os.path.getmtime(dp) > 21600:  # 6 ghante
+                    if os.path.islink(dp) or not os.path.isdir(dp):
+                        os.unlink(dp)
+                    else:
+                        shutil.rmtree(dp, ignore_errors=True)
+            except OSError:
+                pass
+    except OSError:
+        pass
+    with _lock:
+        for k in [k for k, v in _buckets.items() if not v or now - v[-1] >= 60]:
+            _buckets.pop(k, None)
+    for jid in [j for j, v in list(_jobs.items()) if now - v.get("created", now) > 21600]:
+        _jobs.pop(jid, None)
+    if len(_jobs) > 200:  # oldest finished first; never evict running jobs
+        for jid, v in sorted(_jobs.items(), key=lambda kv: kv[1].get("created", 0)):
+            if len(_jobs) <= 200: break
+            if v.get("status") != "running":
+                _jobs.pop(jid, None)
+
 # --- Async jobs with REAL % progress (frontend poll karta hai) ---
 _jobs = {}
-_job_sem = threading.BoundedSemaphore(2)
 _JOB_TOOLS = {}
+_MAX_PENDING = 10  # 2 running + 8 queued; beyond that reject, don't spawn threads
+_pending = 0
+_pending_lock = threading.Lock()
 def _register_jobs():
     _JOB_TOOLS.update({
         "shorts": (shorts, ShortsReq), "download": (download, DlReq), "batch": (batch, BatchReq),
@@ -587,37 +982,57 @@ _register_jobs()
 
 @app.post("/job/{tool}")
 def job_start(tool: str, body: dict):
+    global _pending
     if tool not in _JOB_TOOLS: raise HTTPException(404, "Tool nahi mila.")
-    # purani files/jobs saaf (6 ghante) — disk bharne se roko
+    fn, model = _JOB_TOOLS[tool]
     try:
-        now=time.time()
-        for dname in os.listdir(ROOT):
-            dp=os.path.join(ROOT,dname)
-            if os.path.isdir(dp) and now-os.path.getmtime(dp)>21600: shutil.rmtree(dp,ignore_errors=True)
-        if len(_jobs)>200:
-            for k in list(_jobs)[:len(_jobs)-200]: _jobs.pop(k,None)
-    except Exception: pass
-    jid = uuid.uuid4().hex[:12]
-    _jobs[jid] = {"status": "running", "percent": 2, "stage": "Shuru ho raha hai", "result": None, "error": None}
+        req = model(**body)  # validate now: 422, not a doomed background job
+    except ValidationError:
+        raise HTTPException(422, "Galat request — fields check karo.")
+    _cleanup_expired()
+    with _pending_lock:
+        if _pending >= _MAX_PENDING:
+            raise HTTPException(503, "Server busy hai — thodi der baad try karo.")
+        _pending += 1
+    jid = secrets.token_hex(16)  # 128-bit: job id is the ownership token
+    _jobs[jid] = {"status": "running", "percent": 2, "stage": "Shuru ho raha hai",
+                  "result": None, "error": None, "created": time.time()}
     def work():
-        if not _job_sem.acquire(timeout=120):
-            _jobs[jid].update(status="error", error="Server busy hai — thodi der baad try karo."); return
-        fn, model = _JOB_TOOLS[tool]
-        _prog.cb = lambda pct, stage: _jobs[jid].update(percent=max(_jobs[jid]["percent"], pct), stage=stage)
+        global _pending
         try:
-            res = fn(model(**body))
-            _jobs[jid].update(status="done", percent=100, stage="Ho gaya", result=res)
-        except HTTPException as e:
-            _jobs[jid].update(status="error", error=str(e.detail))
-        except Exception as e:
-            _jobs[jid].update(status="error", error=str(e)[:300])
+            if not _job_sem.acquire(timeout=120):
+                _jobs[jid].update(status="error", error="Server busy hai — thodi der baad try karo."); return
+            _created.slot_held = True; _created.dirs = []
+            _prog.cb = lambda pct, stage: _jobs[jid].update(percent=max(_jobs[jid]["percent"], pct), stage=stage)
+            try:
+                res = fn(req)
+                _jobs[jid].update(status="done", percent=100, stage="Ho gaya", result=res)
+            except HTTPException as e:
+                for d in _created.dirs: shutil.rmtree(d, ignore_errors=True)
+                _jobs[jid].update(status="error", error=str(e.detail))
+            except Exception as e:
+                for d in _created.dirs: shutil.rmtree(d, ignore_errors=True)
+                print("JOB FAIL:", tool, type(e).__name__, str(e)[:200], flush=True)
+                _jobs[jid].update(status="error", error="Kaam nahi ho paya — dobara try karo.")
+            finally:
+                _created.slot_held = False; _created.dirs = []
+                _job_sem.release()
         finally:
-            _job_sem.release()
-    threading.Thread(target=work, daemon=True).start()
+            with _pending_lock:
+                _pending -= 1
+    try:
+        threading.Thread(target=work, daemon=True).start()
+    except Exception:
+        with _pending_lock:
+            _pending -= 1
+        _jobs.pop(jid, None)
+        raise HTTPException(503, "Server busy hai — thodi der baad try karo.")
     return {"job_id": jid}
 
 @app.get("/job/{jid}")
 def job_status(jid: str):
+    if not re.fullmatch(_JOB_ID_RE, jid):
+        raise HTTPException(404, "Job nahi mila.")
     j = _jobs.get(jid)
     if not j: raise HTTPException(404, "Job nahi mila — server restart hua hoga, dobara try karo.")
-    return j
+    return {k: v for k, v in j.items() if k != "created"}
