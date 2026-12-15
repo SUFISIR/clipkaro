@@ -340,7 +340,7 @@ def invidious_fetch(url, d, height=1080, name="source", audio_only=False, sectio
                       and x[1].get("type") == "https" and x[1].get("api")
                       and isinstance(x[1].get("uri"), str)]
     except Exception: pass
-    last = 'no instance tried'
+    errs = []
     for inst in dict.fromkeys(instances[:12]):
         try:
             info = json.loads(_safe_fetch_bytes(
@@ -384,10 +384,11 @@ def invidious_fetch(url, d, height=1080, name="source", audio_only=False, sectio
                 os.remove(vp); os.remove(ap)
             if os.path.getsize(out) > 10000: return out
         except Exception as e:
-            last = f"{type(e).__name__}: {getattr(e, 'detail', e)}"[:200]
+            last = f"{_host(inst)} {type(e).__name__}: {getattr(e, 'detail', e)}"[:160]
+            errs.append(last)
             print("Invidious fail", inst, last, flush=True)
     raise HTTPException(502, "YouTube ne server ko bot samajh kar roka — thodi der baad try karo, ya chat mein link bhejo. "
-                             f"[fallback: {last}]")
+                             f"[fallback: {chr(59).join(errs)[:300]}]")
 
 def fetch(url, d, height=1080, name="source", section=None):
     height = min(max(int(height or 1080), 144), 2160)
@@ -428,7 +429,7 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section3-ipv4", "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section4-ipv4dns", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"])}
     return _health_cache
 
@@ -571,8 +572,13 @@ def _resolve_public(u):
             if all(re.fullmatch(r"0x[0-9a-f]+|[0-9]+", label) for label in h.split(".")):
                 return None
             host_ascii = h.encode("idna").decode("ascii")
-            addresses = [ipaddress.ip_address(info[4][0])
-                         for info in socket.getaddrinfo(host_ascii, None, type=socket.SOCK_STREAM)]
+            infos = socket.getaddrinfo(host_ascii, None, type=socket.SOCK_STREAM)
+            try:  # some resolvers return only AAAA; Render egress is IPv4-only
+                infos += socket.getaddrinfo(host_ascii, None, socket.AF_INET,
+                                             socket.SOCK_STREAM)
+            except OSError:
+                pass
+            addresses = [ipaddress.ip_address(info[4][0]) for info in infos]
         if not addresses or not all(_ip_is_public(ip) for ip in addresses):
             return None
         # De-duplicate; IPv4 first — Render has no IPv6 egress, and trying
