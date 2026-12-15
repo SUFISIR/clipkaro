@@ -120,6 +120,28 @@ if os.path.islink(ROOT):
     raise RuntimeError("CLIPKARO_ROOT must not be a symlink")
 os.makedirs(ROOT, mode=0o700, exist_ok=True)
 
+# Structured diagnostics are emitted to Render logs and a bounded local snapshot.
+import logging, hmac
+_diag_logger = logging.getLogger("clipkaro.jobs")
+if not _diag_logger.handlers:
+    _diag_logger.setLevel(logging.INFO)
+    _diag_logger.addHandler(logging.StreamHandler())
+_DIAG_FILE = os.path.join(ROOT, "feature-events.jsonl")
+def _diag_event(tool, stage, job_id=None, **fields):
+    event = {"event":"clipkaro_job","tool":str(tool)[:40],"stage":str(stage)[:40],
+             "job_id":job_id,"timestamp":int(time.time())}
+    for key in ("duration_ms","error_category","status","files_count"):
+        if key in fields: event[key] = fields[key]
+    line = json.dumps(event, separators=(",", ":"))
+    _diag_logger.info(line)
+    try:
+        with open(_DIAG_FILE, "a", encoding="utf-8") as fh: fh.write(line + "\n")
+        if os.path.getsize(_DIAG_FILE) > 1_000_000:
+            with open(_DIAG_FILE, "rb") as fh:
+                fh.seek(-500_000, os.SEEK_END); tail = fh.read()
+            with open(_DIAG_FILE, "wb") as fh: fh.write(tail)
+    except OSError: pass
+
 # --- Concurrency: at most 2 heavy jobs at once, however they arrive ---
 # Direct POST endpoints and /job/* share this semaphore; previously direct
 # endpoints bypassed it entirely and could spawn unbounded yt-dlp/ffmpeg.
@@ -522,16 +544,27 @@ def fetch(url, d, height=1080, name="source", section=None):
 
 def listing(d, job):
     from urllib.parse import quote
+    try:
+        from .storage import is_configured, upload_and_sign
+    except ImportError:
+        from storage import is_configured, upload_and_sign
     base = os.path.realpath(d); files = []
     for p in sorted(glob.glob(d + "/**/out*", recursive=True)):
         rp = os.path.realpath(p)
-        if os.path.commonpath([base, rp]) != base or not os.path.isfile(rp):
-            continue  # symlink escaping the job dir, or a directory
-        if not os.path.basename(p).startswith("out-"):
-            continue
-        files.append({"name": os.path.basename(p), "size_mb": round(os.path.getsize(rp) / 1e6, 2),
-                      "url": f"/file/{job}/" + quote(os.path.relpath(p, d))})
-    return {"files": files}
+        if os.path.commonpath([base, rp]) != base or not os.path.isfile(rp): continue
+        if not os.path.basename(p).startswith("out-"): continue
+        name = os.path.basename(p); size = os.path.getsize(rp)
+        if size <= 0: raise HTTPException(500, "Output file khali hai — dobara try karo.")
+        if is_configured():
+            try: url = upload_and_sign(rp, job, name); storage = "r2"
+            except Exception as exc:
+                _diag_event("storage", "FAILED", job, error_category="r2_upload")
+                print("R2 upload failed:", type(exc).__name__, flush=True)
+                raise HTTPException(503, "File storage abhi available nahi — thodi der baad try karo.")
+        else:
+            url = f"/file/{job}/" + quote(os.path.relpath(p, d)); storage = "local"
+        files.append({"name":name,"size_mb":round(size/1e6,2),"url":url,"storage":storage})
+    return {"files":files,"storage":"r2" if is_configured() else "local"}
 
 _health_cache = None
 @app.get("/health")
@@ -547,6 +580,53 @@ def health():
                          "pot": (lambda r: ((getattr(r,"stdout","") or "") + (getattr(r,"stderr","") or "")).strip()[:200])(subprocess.run(["node", "/opt/bgutil/server/build/generate_once.js", "--version"], capture_output=True, text=True, timeout=20))}
     return _health_cache
 
+@app.get("/admin/diagnostics")
+def admin_diagnostics(request: Request):
+    token=os.environ.get("CLIPKARO_ADMIN_TOKEN","")
+    auth=request.headers.get("authorization","")
+    if not token or not auth.startswith("Bearer ") or not hmac.compare_digest(auth[7:],token):
+        raise HTTPException(401,"Admin authentication required.")
+    counts={}; recent=[]
+    try:
+        with open(_DIAG_FILE,"r",encoding="utf-8") as fh:
+            for line in fh.readlines()[-500:]:
+                try:
+                    ev=json.loads(line); recent.append(ev); tool=ev.get("tool","unknown")
+                    counts.setdefault(tool,{"events":0,"failed":0,"completed":0})
+                    counts[tool]["events"]+=1
+                    counts[tool]["failed"]+=int(ev.get("stage")=="FAILED")
+                    counts[tool]["completed"]+=int(ev.get("stage")=="COMPLETED")
+                except Exception: continue
+    except OSError: pass
+    try:
+        from .storage import is_configured
+    except ImportError:
+        from storage import is_configured
+    return {"storage":"r2" if is_configured() else "local_fallback","r2_configured":is_configured(),
+            "tools":counts,"recent_events":recent[-100:],
+            "note":"Recent process-local diagnostic events; not a durable historical ledger."}
+
+def _source_duration(url):
+    """Read duration before section download; None means metadata unavailable."""
+    clean = clean_url(guard_url(url))
+    vid = yt_id(clean)
+    if vid:
+        try:
+            api_url = f"https://yt.chocolatemoo53.com/api/v1/videos/{vid}?fields=lengthSeconds"
+            try: raw = _safe_fetch_bytes(api_url, timeout=20, max_bytes=100_000)
+            except Exception: raw = _proxy_fetch_bytes(api_url, timeout=20, max_bytes=100_000)
+            dur = json.loads(raw).get("lengthSeconds")
+            if isinstance(dur, (int, float)) and dur > 0: return float(dur)
+        except Exception:
+            pass
+    for args in (YT_ARGS, YT_FALLBACK):
+        try:
+            raw = run(["yt-dlp","-J","--no-warnings","--no-playlist"] + args + [clean], timeout=90).stdout
+            duration = json.loads(raw).get("duration")
+            if isinstance(duration,(int,float)) and duration > 0: return float(duration)
+        except Exception: continue
+    return None
+
 @app.post("/shorts")
 @_heavy
 def shorts(req: ShortsReq):
@@ -554,17 +634,25 @@ def shorts(req: ShortsReq):
     job, d = _make_job_dir()
     req.part = min(max(req.part, 10), 180)  # YouTube Shorts max 3 min
     s_req, e_req = secs(req.start), secs(req.end)
+    if s_req is not None and e_req is not None and e_req <= s_req:
+        raise HTTPException(400, "End time start se bada rakho.")
+    if s_req is not None and e_req is not None and e_req-s_req > 180:
+        raise HTTPException(400, "Shorts clip zyada se zyada 3 minute (180s) ki hogi.")
+    source_duration = _source_duration(req.url) if (s_req is not None or e_req is not None) else None
+    if source_duration is not None:
+        if s_req is not None and s_req >= source_duration:
+            raise HTTPException(400, "Start time video ki length se bahar hai.")
+        if e_req is not None: e_req = min(e_req, source_duration)
+        if s_req is not None and e_req is None: e_req = min(s_req+180, source_duration)
     if s_req is not None and e_req is not None:
-        if e_req <= s_req: raise HTTPException(400, "End time start se bada rakho.")
-        if e_req - s_req > 180: raise HTTPException(400, "Shorts clip zyada se zyada 3 minute (180s) ki hogi.")
-        section = (s_req, e_req)
+        if e_req <= s_req: raise HTTPException(400, "Selected clip duration zero hai.")
+        section=(s_req,e_req)
     elif s_req is not None:
-        section = (s_req, s_req + 180)
+        section=(s_req,min(s_req+180,source_duration) if source_duration else s_req+180)
     elif e_req is not None:
         if e_req > 180: raise HTTPException(400, "Shorts clip zyada se zyada 3 minute (180s) ki hogi.")
-        section = (0, e_req)
-    else:
-        section = None
+        section=(0,e_req)
+    else: section=None
     src = fetch(req.url, d, req.quality, section=section)
     dur = float(run(["ffprobe", "-v", "quiet", "-show_entries", "format=duration",
                      "-of", "csv=p=0", src]).stdout.strip() or 0)
@@ -1160,6 +1248,29 @@ def _cleanup_expired(force=False):
 
 # --- Async jobs with REAL % progress (frontend poll karta hai) ---
 _jobs = {}
+_JOBS_FILE = os.path.join(ROOT, "jobs.json")
+def _persist_jobs():
+    try:
+        tmp = _JOBS_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(_jobs, fh)
+        os.replace(tmp, _JOBS_FILE)
+    except OSError:
+        pass
+def _load_jobs():
+    try:
+        with open(_JOBS_FILE, encoding="utf-8") as fh:
+            data = json.load(fh)
+        now = time.time()
+        for jid, j in data.items():
+            if not isinstance(j, dict) or now - j.get("created", now) > 21600:
+                continue
+            if j.get("status") == "running":
+                j.update(status="error", error="Server restart ho gaya — dobara try karo.")
+            _jobs[jid] = j
+    except (OSError, ValueError):
+        pass
+_load_jobs()
 _JOB_TOOLS = {}
 _MAX_PENDING = 10  # 2 running + 8 queued; beyond that reject, don't spawn threads
 _pending = 0
@@ -1187,8 +1298,10 @@ def job_start(tool: str, body: dict):
             raise HTTPException(503, "Server busy hai — thodi der baad try karo.")
         _pending += 1
     jid = secrets.token_hex(16)  # 128-bit: job id is the ownership token
+    _diag_event(tool,"RECEIVED",jid,status="running")
     _jobs[jid] = {"status": "running", "percent": 2, "stage": "Shuru ho raha hai",
                   "result": None, "error": None, "created": time.time()}
+    _persist_jobs()
     def work():
         global _pending
         try:
@@ -1197,15 +1310,19 @@ def job_start(tool: str, body: dict):
             _created.slot_held = True; _created.dirs = []
             _prog.cb = lambda pct, stage: _jobs[jid].update(percent=max(_jobs[jid]["percent"], pct), stage=stage)
             try:
+                _diag_event(tool,"PROCESSING",jid)
                 res = fn(req)
-                _jobs[jid].update(status="done", percent=100, stage="Ho gaya", result=res)
+                _jobs[jid].update(status="done", percent=100, stage="Ho gaya", result=res); _persist_jobs()
+                _diag_event(tool,"COMPLETED",jid,status="done",files_count=len(res.get("files",[])) if isinstance(res,dict) else 0)
             except HTTPException as e:
                 for d in _created.dirs: shutil.rmtree(d, ignore_errors=True)
-                _jobs[jid].update(status="error", error=str(e.detail))
+                _jobs[jid].update(status="error", error=str(e.detail)); _persist_jobs()
+                _diag_event(tool,"FAILED",jid,status="error",error_category="http_exception")
             except Exception as e:
                 for d in _created.dirs: shutil.rmtree(d, ignore_errors=True)
                 print("JOB FAIL:", tool, type(e).__name__, str(e)[:200], flush=True)
-                _jobs[jid].update(status="error", error="Kaam nahi ho paya — dobara try karo.")
+                _jobs[jid].update(status="error", error="Kaam nahi ho paya — dobara try karo."); _persist_jobs()
+                _diag_event(tool,"FAILED",jid,status="error",error_category=type(e).__name__)
             finally:
                 _created.slot_held = False; _created.dirs = []
                 _job_sem.release()
