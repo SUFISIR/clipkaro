@@ -14,7 +14,7 @@ export async function onRequestGet({ request }) {
     return new Response(JSON.stringify({ error: "bad id/itag" }), { status: 400 });
   }
   const api = await fetch(`${INSTANCE}/api/v1/videos/${id}?fields=adaptiveFormats`, {
-    headers: { "user-agent": "Mozilla/5.0" },
+    headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", "accept": "application/json" },
   });
   if (!api.ok) return new Response(JSON.stringify({ error: "instance " + api.status }), { status: 502 });
   const info = await api.json();
