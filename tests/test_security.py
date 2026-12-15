@@ -244,14 +244,13 @@ def test_error_responses_carry_cors_and_security_headers():
 def test_heavy_slot_exhaustion_and_reentrancy(monkeypatch):
     monkeypatch.setattr(main, "_SLOT_TIMEOUT", 0.05)
     assert main._job_sem.acquire(timeout=1)
-    assert main._job_sem.acquire(timeout=1)
     try:
         with pytest.raises(HTTPException) as exc:
             with main._heavy_slot():
                 pass
         assert exc.value.status_code == 503
     finally:
-        main._job_sem.release(); main._job_sem.release()
+        main._job_sem.release()
     with main._heavy_slot():
         with main._heavy_slot():  # job wrapper + endpoint must not double-acquire
             pass
