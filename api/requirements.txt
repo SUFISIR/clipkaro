@@ -2,3 +2,4 @@ fastapi
 uvicorn
 yt-dlp[default,curl-cffi]
 boto3>=1.34,<2
+bgutil-ytdlp-pot-provider

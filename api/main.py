@@ -237,10 +237,13 @@ def guard_url(url):
     if pp.username or pp.password: raise HTTPException(400, "Password wala link nahi chalega.")
     if not _public_host(url): raise HTTPException(400, "Private/local address wala link nahi chalega.")
     return url
-YT_ARGS = ["-4", "--proxy", "socks5://127.0.0.1:1080", "--js-runtimes", "deno",
-           "--extractor-args", "youtube:player_client=mweb,tv,web_safari"]
-YT_FALLBACK = ["-4", "--js-runtimes", "deno",
-               "--extractor-args", "youtube:player_client=tv,android_vr,default"]
+_POT = ["--extractor-args", "youtubepot-bgutilscript:server_home=/opt/bgutil/server"]
+def _yt_args(client, proxy=False):
+    a = ["-4", "--js-runtimes", "deno", "--extractor-args", f"youtube:player_client={client}"] + _POT
+    return (["--proxy", "socks5://127.0.0.1:1080"] + a) if proxy else a
+YT_ATTEMPTS = [_yt_args("mweb", proxy=True), _yt_args("mweb")]
+YT_ARGS = YT_ATTEMPTS[0]
+YT_FALLBACK = YT_ATTEMPTS[1]
 
 _prog = threading.local()
 def _set_prog(pct, stage):
@@ -289,10 +292,11 @@ def run(cmd, timeout=600):
     r = R(); r.returncode = proc.returncode; r.stdout = "".join(lines); r.stderr = ""
     if r.returncode:
         err = (r.stderr or r.stdout or "").strip().splitlines()
-        last = err[-1][:300] if err else ""
+        _errlines = [l for l in err if "ERROR" in l or "Sign in" in l]
+        last = (_errlines[-1] if _errlines else (err[-1] if err else ""))[:300]
         print("CMD FAIL:", cmd[0], last, flush=True)
         if "Sign in to confirm" in last or "not a bot" in last:
-            raise HTTPException(502, "YouTube ne server ko bot samajh kar roka — thodi der baad phir try karo, ya chat mein link bhejo.")
+            raise HTTPException(502, f"YouTube ne server ko bot samajh kar roka — thodi der baad phir try karo, ya chat mein link bhejo. [{last[:160]}]")
         if "Private video" in last or "login" in last.lower():
             raise HTTPException(400, "Ye private/login wali video hai — nahi chalegi.")
         raise HTTPException(400, f"Video nahi mili — link check karo. ({last})" if last else "Video nahi mili — link check karo.")
@@ -306,13 +310,15 @@ def ytdlp(url, d, extra, playlist=False):
     base = ["yt-dlp", "--newline", "-N", "8", "--http-chunk-size", "10M", "--retries", "10",
             "--fragment-retries", "10", "--socket-timeout", "30",
             "--max-filesize", os.environ.get("CLIPKARO_MAX_FILESIZE", "1024M")] + ([] if playlist else ["--no-playlist"]) + extra
-    try:
-        return run(base + YT_ARGS + [url])
-    except HTTPException as e:
-        if "youtube" not in url and "youtu.be" not in url: raise
-        print("YT retry fallback clients:", e.detail, flush=True)
-        for p in glob.glob(d + "/*"): os.remove(p)
-        return run(base + YT_FALLBACK + [url])
+    attempts = YT_ATTEMPTS if ("youtube" in url or "youtu.be" in url) else [YT_ARGS]
+    last = None
+    for args in attempts:
+        try:
+            return run(base + args + [url])
+        except HTTPException as e:
+            last = e
+            for p in glob.glob(d + "/*"): os.remove(p)
+    raise last
 
 def yt_id(url):
     from urllib.parse import urlparse as _u, parse_qs as _pq
@@ -352,13 +358,98 @@ def _proxy_fetch_bytes(url, timeout=30, max_bytes=2_000_000):
     instance is 'Network is unreachable' from Render, WARP egress may not be."""
     if not url.startswith("https://") or not _public_host(url):
         raise OSError("proxy fetch host rejected")
-    r = subprocess.run(["curl", "-sS", "--fail", "--proxy", "socks5h://127.0.0.1:1080",
-                        "--max-time", str(timeout), "--max-filesize", str(max_bytes),
-                        "-A", "Mozilla/5.0", url],
-                       capture_output=True, timeout=timeout + 10)
+    # HTTP proxy first: ffmpeg section download uses the same HTTP proxy, so
+    # the stream URL is issued to the same egress IP ffmpeg will use.
+    # (SOCKS egress is IPv6, HTTP egress IPv4 — mixing them gave 403.)
+    last = ""
+    for proxy in ("socks5h://127.0.0.1:1080", "http://127.0.0.1:8080"):
+        r = subprocess.run(["curl", "-sS", "--fail", "--proxy", proxy,
+                            "--max-time", str(timeout), "--max-filesize", str(max_bytes),
+                            "-A", "Mozilla/5.0", url],
+                           capture_output=True, timeout=timeout + 10)
+        if not r.returncode:
+            return r.stdout[:max_bytes]
+        last = f"proxy curl {r.returncode}: {r.stderr.decode('utf-8','ignore')[:120]}"
+    raise OSError(last)
+
+def _proxy_range(url, a, b, dest_fh):
+    """Byte-range download of a signed googlevideo stream via the Cloudflare
+    edge proxy (functions/api/ytstream.js): Render and WARP egress IPs both
+    get 403 from googlevideo, edge egress does not."""
+    host = (urlparse(url).hostname or "").lower()
+    if not host.endswith(".googlevideo.com"):
+        raise OSError(f"unexpected stream host {host}")
+    body = json.dumps({"url": url}).encode()
+    r = subprocess.run(["curl", "-sS", "--fail", "--max-time", "300",
+                        "-X", "POST", "https://clipkaro.pages.dev/api/ytstream",
+                        "-H", "Content-Type: application/json",
+                        "-H", f"Range: bytes={a}-{b}",
+                        "--data-binary", "@-"],
+                       input=body, stdout=dest_fh, stderr=subprocess.PIPE, timeout=320)
+    dest_fh.flush()
     if r.returncode:
-        raise OSError(f"proxy curl {r.returncode}: {r.stderr.decode('utf-8','ignore')[:120]}")
-    return r.stdout[:max_bytes]
+        raise OSError(f"edge range curl {r.returncode}: {r.stderr.decode('utf-8','ignore')[:120]}")
+    if os.fstat(dest_fh.fileno()).st_size == 0:
+        raise OSError(f"edge range empty {a}-{b}")
+
+def _edge_download(fmt, path, max_bytes):
+    """Full stream download in 8MB edge-proxy ranges (googlevideo 403s
+    direct Render/WARP egress)."""
+    total = int(fmt.get("clen") or fmt.get("contentLength") or 0)
+    if total and total > max_bytes:
+        raise OSError("file too big")
+    done = 0
+    with open(path, "wb") as fh:
+        while True:
+            end = done + 8_000_000 - 1
+            if total: end = min(end, total - 1)
+            before = fh.tell()
+            _proxy_range(fmt["url"], done, end, fh)
+            got = fh.tell() - before
+            done += got
+            if total:
+                _set_prog(10 + 60 * done / total, "Download ho raha hai")
+                if done >= total: break
+            if got < 8_000_000: break
+            if done > max_bytes: raise OSError("file too big")
+    return path
+
+def _invidious_section_file(fmt, section, path):
+    """Download only the DASH segments covering section (init + moof/mdat
+    segments located via the sidx box) through the WARP proxy — the stream
+    URL is bound to that egress IP, and ffmpeg cannot speak SOCKS."""
+    import struct as _struct
+    s, e = section
+    head_path = path + ".head"
+    with open(head_path, "wb") as fh:
+        _proxy_range(fmt["url"], 0, 299999, fh)
+    head = open(head_path, "rb").read(); os.remove(head_path)
+    off = 0; init_end = None; segs = []
+    while off + 8 <= len(head):
+        size, typ = _struct.unpack(">I4s", head[off:off+8]); typ = typ.decode()
+        if typ == "sidx":
+            if head[off+8] != 0: raise OSError("sidx version unsupported")
+            timescale = _struct.unpack(">I", head[off+16:off+20])[0]
+            first_off = _struct.unpack(">I", head[off+24:off+28])[0]
+            refcount = _struct.unpack(">H", head[off+30:off+32])[0]
+            init_end = off + size + first_off
+            p = off + 32; t = 0; byte = init_end
+            for _ in range(refcount):
+                refsize, subdur = _struct.unpack(">II", head[p:p+8]); p += 12
+                refsize &= 0x7fffffff
+                if t / timescale < e and (t + subdur) / timescale > s:
+                    segs.append((byte, byte + refsize - 1, t / timescale))
+                t += subdur; byte += refsize
+            break
+        if size == 0: break
+        off += size
+    if not segs or init_end is None:
+        raise OSError(f"no DASH segments head={len(head)} first={head[4:8]!r} init={init_end}")
+    with open(path, "wb") as fh:
+        _proxy_range(fmt["url"], 0, init_end - 1, fh)
+        for a, b, _t in segs:
+            _proxy_range(fmt["url"], a, b, fh)
+    return segs[0][2]
 
 def invidious_fetch(url, d, height=1080, name="source", audio_only=False, section=None):
     """YouTube bot-wall fallback: Invidious instance se stream lekar download.
@@ -388,16 +479,16 @@ def invidious_fetch(url, d, height=1080, name="source", audio_only=False, sectio
             fmts = info.get("adaptiveFormats") or []
             audios = [f for f in fmts if (f.get("type") or "").startswith("audio/mp4") and f.get("url")]
             audio = max(audios, key=lambda f: int(f.get("bitrate") or 0), default=None)
-            if not audio: continue
+            if not audio: errs.append(f"{_host(inst)} no-audio fmts={len(fmts)}"); continue
             if audio_only:
                 tmp = os.path.join(d, "tmp-audio.m4a")
-                _safe_download(audio["url"], tmp, max_bytes=512_000_000)
+                _edge_download(audio, tmp, 512_000_000)
                 out = os.path.join(d, "out-audio.mp3")
                 run(["ffmpeg", "-y", "-i", tmp, "-c:a", "libmp3lame", "-q:a", "0", out])
                 os.remove(tmp)
                 return out
             video = _pick_invidious_video(fmts, height, section)
-            if not video: continue
+            if not video: errs.append(f"{_host(inst)} no-video fmts={len(fmts)}"); continue
             print(f"Invidious fallback {inst} {video.get('qualityLabel')} section={section}", flush=True)
             out = os.path.join(d, name + ".mp4")
             if section:
@@ -412,24 +503,17 @@ def invidious_fetch(url, d, height=1080, name="source", audio_only=False, sectio
                         raise OSError(f"unexpected stream host {host}")
                 s, e = section
                 _set_prog(10, "Clip ka hissa download ho raha hai")
-                try:
-                    run(["ffmpeg", "-y", "-ss", str(s), "-to", str(e), "-i", video["url"],
-                         "-ss", str(s), "-to", str(e), "-i", audio["url"],
-                         "-c", "copy", "-movflags", "+faststart", out], timeout=300)
-                except HTTPException:
-                    # Stream URL may be bound to the WARP egress IP: fetch the
-                    # section through the same proxy with yt-dlp, then merge.
-                    # ffmpeg through WARP HTTP proxy (same egress IP the
-                    # stream URL was issued to)
-                    run(["ffmpeg", "-y", "-http_proxy", "http://127.0.0.1:8080",
-                         "-ss", str(s), "-to", str(e), "-i", video["url"],
-                         "-http_proxy", "http://127.0.0.1:8080",
-                         "-ss", str(s), "-to", str(e), "-i", audio["url"],
-                         "-c", "copy", "-movflags", "+faststart", out], timeout=300)
+                vp, ap = os.path.join(d, "tmp-v.mp4"), os.path.join(d, "tmp-a.m4a")
+                tv = _invidious_section_file(video, section, vp)
+                ta = _invidious_section_file(audio, section, ap)
+                run(["ffmpeg", "-y", "-ss", str(max(0, s - tv)), "-i", vp,
+                     "-ss", str(max(0, s - ta)), "-i", ap, "-t", str(e - s),
+                     "-c", "copy", "-movflags", "+faststart", out], timeout=300)
+                os.remove(vp); os.remove(ap)
             else:
                 vp, ap = os.path.join(d, "tmp-v.mp4"), os.path.join(d, "tmp-a.m4a")
-                _safe_download(video["url"], vp, max_bytes=1_024_000_000)
-                _safe_download(audio["url"], ap, max_bytes=512_000_000)
+                _edge_download(video, vp, 1_024_000_000)
+                _edge_download(audio, ap, 512_000_000)
                 run(["ffmpeg", "-y", "-i", vp, "-i", ap, "-c", "copy", "-movflags", "+faststart", out])
                 os.remove(vp); os.remove(ap)
             if os.path.getsize(out) > 10000: return out
@@ -490,8 +574,10 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section7-warpretry", "yt_dlp": ver(["yt-dlp", "--version"]),
-                         "deno": ver(["deno", "--version"])}
+        _health_cache = {"ok": True, "version": "section23-edge-full", "yt_dlp": ver(["yt-dlp", "--version"]),
+                         "deno": ver(["deno", "--version"]),
+                         "node": ver(["node", "--version"]),
+                         "pot": (lambda r: ((getattr(r,"stdout","") or "") + (getattr(r,"stderr","") or "")).strip()[:200])(subprocess.run(["node", "/opt/bgutil/server/build/generate_once.js", "--version"], capture_output=True, text=True, timeout=20))}
     return _health_cache
 
 @app.get("/admin/diagnostics")
@@ -1089,16 +1175,30 @@ def speeddata(mb: int = 5):
 @_heavy
 def info(req: UrlReq):
     url = clean_url(guard_url(req.url))
-    for args in (YT_ARGS, YT_FALLBACK):
+    last_err = ""
+    for args in YT_ATTEMPTS:
         try:
             r = run(["yt-dlp", "-J", "--flat-playlist", "--playlist-end", "5"] + args + [url], timeout=90)
             j = json.loads(r.stdout)
             return {"title": j.get("title"), "duration": j.get("duration"),
                     "thumbnail": j.get("thumbnail"), "extractor": j.get("extractor_key"),
                     "is_playlist": bool(j.get("entries")), "count": len(j.get("entries") or [])}
-        except HTTPException:
+        except HTTPException as e:
             if "youtube" not in url and "youtu.be" not in url: raise
-    raise HTTPException(400, "Is link ki jaankari nahi mili.")
+            last_err = e.detail
+    vid = yt_id(url)
+    if vid:
+        try:
+            api_url = f"https://yt.chocolatemoo53.com/api/v1/videos/{vid}?fields=title,lengthSeconds"
+            try: raw = _safe_fetch_bytes(api_url, timeout=30, max_bytes=2_000_000)
+            except Exception: raw = _proxy_fetch_bytes(api_url)
+            j = json.loads(raw)
+            return {"title": j.get("title"), "duration": j.get("lengthSeconds"),
+                    "thumbnail": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+                    "extractor": "youtube", "is_playlist": False, "count": 0}
+        except Exception:
+            pass
+    raise HTTPException(400, f"Is link ki jaankari nahi mili. [{last_err}]")
 
 
 
