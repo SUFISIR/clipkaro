@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse, Response, RedirectResponse
 from pydantic import BaseModel
 
 app = FastAPI(title="ClipKaro API")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=["https://clipkaro.pages.dev","http://localhost:8000","http://127.0.0.1:8000"], allow_methods=["GET","POST"], allow_headers=["Content-Type"])
 # Rate limiting / spam protection (per IP, in-memory)
 from fastapi import Request
 from fastapi.responses import JSONResponse
@@ -13,6 +13,8 @@ _hits = {}; _lock = threading.Lock()
 HEAVY = ("/shorts","/download","/batch","/edit","/merge","/bgmusic","/thumbnail")
 @app.middleware("http")
 async def rate_limit(request: Request, call_next):
+    if request.method == "POST" and int(request.headers.get("content-length") or 0) > 65536:
+        return JSONResponse({"detail":"Request bahut badi hai."}, status_code=413)
     if request.method == "POST":
         ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
         limit = 12 if request.url.path.startswith(HEAVY) else 30
@@ -22,7 +24,10 @@ async def rate_limit(request: Request, call_next):
             if len(_hits[ip]) >= limit:
                 return JSONResponse({"detail": "Bahut zyada request — 1 minute ruk kar phir try karo."}, status_code=429)
             _hits[ip].append(now)
-    return await call_next(request)
+    resp = await call_next(request)
+    resp.headers["X-Content-Type-Options"]="nosniff"; resp.headers["X-Frame-Options"]="DENY"
+    resp.headers["Referrer-Policy"]="no-referrer"; resp.headers["Permissions-Policy"]="camera=(), microphone=(), geolocation=()"
+    return resp
 ROOT = "/tmp/clipkaro"; os.makedirs(ROOT, exist_ok=True)
 
 class ShortsReq(BaseModel):
@@ -54,6 +59,14 @@ def clean_url(url):
         return p._replace(query=urlencode(keep, doseq=True)).geturl()
     return url.strip()
 
+def guard_url(url):
+    from urllib.parse import urlparse as _u
+    url=(url or "").strip()
+    if len(url)>2048 or not url.startswith(("http://","https://")): raise HTTPException(400,"Sahi link daalo (http/https).")
+    pp=_u(url)
+    if pp.username or pp.password: raise HTTPException(400,"Password wala link nahi chalega.")
+    if not _public_host(url): raise HTTPException(400,"Private/local address wala link nahi chalega.")
+    return url
 YT_ARGS = ["-4", "--proxy", "socks5://127.0.0.1:1080", "--js-runtimes", "deno",
            "--extractor-args", "youtube:player_client=mweb,tv,web_safari"]
 YT_FALLBACK = ["-4", "--js-runtimes", "deno",
@@ -68,8 +81,11 @@ def _set_prog(pct, stage):
 
 def run(cmd, timeout=600):
     # Stream output taaki real % progress mile (yt-dlp download %, ffmpeg time)
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
     lines = []
+    import signal as _sig2
+    _timer = threading.Timer(timeout, lambda: (os.killpg(proc.pid, _sig2.SIGKILL) if proc.poll() is None else None))
+    _timer.daemon=True; _timer.start()
     try:
         for line in proc.stdout:
             lines.append(line)
@@ -80,9 +96,12 @@ def run(cmd, timeout=600):
                 if t:
                     cur = int(t.group(1))*3600 + int(t.group(2))*60 + float(t.group(3))
                     _set_prog(80 + 19 * min(cur / _prog.duration, 1), "Video ban raha hai")
-        proc.wait(timeout=timeout)
+        proc.wait(timeout=30); _timer.cancel()
     except subprocess.TimeoutExpired:
-        proc.kill(); raise
+        import signal as _sig
+        try: os.killpg(proc.pid, _sig.SIGKILL)
+        except Exception: proc.kill()
+        raise HTTPException(504, "Kaam mein bahut time laga — chhota link/part try karo.")
     class R: pass
     r = R(); r.returncode = proc.returncode; r.stdout = "".join(lines); r.stderr = ""
     if r.returncode:
@@ -97,7 +116,7 @@ def run(cmd, timeout=600):
     return r
 
 def ytdlp(url, d, extra, playlist=False):
-    url = clean_url(url)
+    url = clean_url(guard_url(url))
     base = ["yt-dlp", "--newline", "-N", "8", "--http-chunk-size", "10M", "--retries", "10",
             "--fragment-retries", "10"] + ([] if playlist else ["--no-playlist"]) + extra
     try:
@@ -194,6 +213,8 @@ def shorts(req: ShortsReq):
     req.part = min(max(req.part, 10), 180)  # YouTube Shorts max 3 min
     s, e = secs(req.start) or 0, secs(req.end) or dur
     if e <= s: raise HTTPException(400, "End time start se bada rakho.")
+    if (req.start or req.end) and e - s > 180: raise HTTPException(400, "Shorts clip zyada se zyada 3 minute (180s) ki hogi.")
+    if dur and s >= dur: raise HTTPException(400, "Start time video ki length se bahar hai.")
     spans = [(s, e)] if (req.start or req.end) else \
         [(s + i * req.part, min(s + (i + 1) * req.part, e)) for i in range(int((e - s + req.part - 1) // req.part))][:10]
     vf = ("scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1")
@@ -228,8 +249,9 @@ def download(req: DlReq):
 
 @app.get("/file/{job}/{name:path}")
 def file(job: str, name: str):
-    p = os.path.normpath(os.path.join(ROOT, os.path.basename(job), name))
-    if not p.startswith(os.path.join(ROOT, os.path.basename(job))): raise HTTPException(400, "Galat path.")
+    base = os.path.realpath(os.path.join(ROOT, os.path.basename(job)))
+    p = os.path.realpath(os.path.join(base, name))
+    if os.path.commonpath([base, p]) != base: raise HTTPException(400, "Galat path.")
     if not os.path.exists(p): raise HTTPException(404, "File gayab hai, dobara banao.")
     return FileResponse(p, filename=os.path.basename(name), headers={"Cache-Control": "public, max-age=86400", "Accept-Ranges": "bytes"})
 
@@ -261,7 +283,8 @@ def _public_host(u):
     try:
         for info in socket.getaddrinfo(h, None):
             ip=ipaddress.ip_address(info[4][0])
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast: return False
+            bad=[ipaddress.ip_network(n) for n in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8","169.254.0.0/16","0.0.0.0/8","::1/128","fc00::/7","fe80::/10")]
+            if any(ip in n for n in bad) or ip.is_loopback or ip.is_link_local or ip.is_multicast: return False
     except Exception: return False
     return True
 def _maybe_url(v):
@@ -366,7 +389,8 @@ def _job():
 
 @app.post("/batch")
 def batch(req: BatchReq):
-    urls = [u.strip() for u in req.urls if u.strip().startswith("http")][:5]
+    if len(req.urls) > 5: raise HTTPException(400, "Ek baar mein zyada se zyada 5 link.")
+    urls = [guard_url(u) for u in req.urls if u.strip()]
     if not urls: raise HTTPException(400, "Kam se kam ek sahi link daalo (zyada se zyada 5).")
     job, d = _job(); errors = []
     for i, u in enumerate(urls, 1):
@@ -385,7 +409,7 @@ def batch(req: BatchReq):
 
 @app.post("/thumbnail")
 def thumbnail(req: UrlReq):
-    job, d = _job()
+    guard_url(req.url); job, d = _job()
     # FAST PATH: YouTube thumbnail seedha i.ytimg.com se — yt-dlp extraction nahi (52s -> ~1s)
     vid = yt_id(req.url)
     if vid:
@@ -441,8 +465,16 @@ def edit(req: EditReq):
         raise HTTPException(400, "Ye edit option nahi hai.")
     os.remove(src); return listing(d, job)
 
+def _has_audio(src):
+    r=subprocess.run(["ffprobe","-v","quiet","-select_streams","a","-show_entries","stream=index","-of","csv=p=0",src],capture_output=True,text=True)
+    return bool(r.stdout.strip())
 def _norm(src, d, name):
     out = os.path.join(d, name + ".mp4")
+    if not _has_audio(src):
+        run(["ffmpeg","-y","-i",src,"-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=44100",
+             "-vf","scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30",
+             "-shortest","-c:v","libx264","-crf","24","-preset","ultrafast","-threads","1","-c:a","aac","-b:a","128k",out])
+        return out
     run(["ffmpeg", "-y", "-i", src, "-vf", "scale=1280:720:force_original_aspect_ratio=decrease,"
          "pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30", "-c:v", "libx264", "-crf", "24",
          "-preset", "ultrafast", "-threads", "1", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", out])
@@ -469,10 +501,16 @@ def bgmusic(req: BgReq):
     mus = [p for p in glob.glob(d + "/music.*") if not p.endswith(".part")]
     if not mus: raise HTTPException(400, "Music download nahi hua.")
     vol = min(max(req.volume, 0.05), 1.0)
-    run(["ffmpeg", "-y", "-i", src, "-stream_loop", "-1", "-i", mus[0],
-         "-filter_complex", f"[1:a]volume={vol}[bg];[0:a][bg]amix=inputs=2:duration=first:dropout_transition=2[a]",
-         "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
-         "-shortest", "-movflags", "+faststart", os.path.join(d, "out-bgmusic.mp4")])
+    if _has_audio(src):
+        run(["ffmpeg", "-y", "-i", src, "-stream_loop", "-1", "-i", mus[0],
+             "-filter_complex", f"[1:a]volume={vol}[bg];[0:a][bg]amix=inputs=2:duration=first:dropout_transition=2[a]",
+             "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
+             "-shortest", "-movflags", "+faststart", os.path.join(d, "out-bgmusic.mp4")])
+    else:
+        run(["ffmpeg", "-y", "-i", src, "-stream_loop", "-1", "-i", mus[0],
+             "-filter_complex", f"[1:a]volume={vol}[a]", "-map", "0:v", "-map", "[a]",
+             "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest",
+             "-movflags", "+faststart", os.path.join(d, "out-bgmusic.mp4")])
     os.remove(src); os.remove(mus[0]); return listing(d, job)
 
 _DB = os.path.join(ROOT, "clipkaro.db")
@@ -521,7 +559,7 @@ def speeddata(mb: int = 5):
 
 @app.post("/info")
 def info(req: UrlReq):
-    url = clean_url(req.url)
+    url = clean_url(guard_url(req.url))
     for args in (YT_ARGS, YT_FALLBACK):
         try:
             r = run(["yt-dlp", "-J", "--flat-playlist", "--playlist-end", "5"] + args + [url], timeout=90)
@@ -534,24 +572,10 @@ def info(req: UrlReq):
     raise HTTPException(400, "Is link ki jaankari nahi mili.")
 
 
-@app.get("/probe")
-def probe(url: str, client: str = "mweb,tv,web_safari"):
-    """Debug: yt-dlp asal mein kya kehta hai (download nahi karta)."""
-    r = subprocess.run(["yt-dlp", "-4", "--proxy", "socks5://127.0.0.1:1080", "--js-runtimes", "deno", "--simulate", "--no-playlist",
-                        "--extractor-args", f"youtube:player_client={client}", "-f", "bv*[height<=1080]+ba/b", "--print", "%(title)s | %(format_id)s | %(height)sp",
-                        clean_url(url)], capture_output=True, text=True, timeout=180)
-    return {"rc": r.returncode, "out": r.stdout[-500:], "err": r.stderr[-1500:]}
-
-
-@app.get("/egress")
-def egress():
-    def ip(args):
-        try: return subprocess.run(["curl","-s","-m","15"]+args+["https://api.ipify.org"],capture_output=True,text=True,timeout=20).stdout.strip()
-        except Exception as e: return str(e)
-    return {"direct": ip([]), "warp": ip(["-x","socks5h://127.0.0.1:1080"])}
 
 # --- Async jobs with REAL % progress (frontend poll karta hai) ---
 _jobs = {}
+_job_sem = threading.BoundedSemaphore(2)
 _JOB_TOOLS = {}
 def _register_jobs():
     _JOB_TOOLS.update({
@@ -564,9 +588,20 @@ _register_jobs()
 @app.post("/job/{tool}")
 def job_start(tool: str, body: dict):
     if tool not in _JOB_TOOLS: raise HTTPException(404, "Tool nahi mila.")
+    # purani files/jobs saaf (6 ghante) — disk bharne se roko
+    try:
+        now=time.time()
+        for dname in os.listdir(ROOT):
+            dp=os.path.join(ROOT,dname)
+            if os.path.isdir(dp) and now-os.path.getmtime(dp)>21600: shutil.rmtree(dp,ignore_errors=True)
+        if len(_jobs)>200:
+            for k in list(_jobs)[:len(_jobs)-200]: _jobs.pop(k,None)
+    except Exception: pass
     jid = uuid.uuid4().hex[:12]
     _jobs[jid] = {"status": "running", "percent": 2, "stage": "Shuru ho raha hai", "result": None, "error": None}
     def work():
+        if not _job_sem.acquire(timeout=120):
+            _jobs[jid].update(status="error", error="Server busy hai — thodi der baad try karo."); return
         fn, model = _JOB_TOOLS[tool]
         _prog.cb = lambda pct, stage: _jobs[jid].update(percent=max(_jobs[jid]["percent"], pct), stage=stage)
         try:
@@ -576,6 +611,8 @@ def job_start(tool: str, body: dict):
             _jobs[jid].update(status="error", error=str(e.detail))
         except Exception as e:
             _jobs[jid].update(status="error", error=str(e)[:300])
+        finally:
+            _job_sem.release()
     threading.Thread(target=work, daemon=True).start()
     return {"job_id": jid}
 

@@ -482,11 +482,11 @@ async function postJob(path,body,resultId){
           const j=await jr.json().catch(()=>({}));
           if(!jr.ok)throw new Error(j.detail||'Job gayab ho gaya — dobara try karo');
           if(j.status=='done'){showProgress(resultId,100,'Ho gaya');const out=j.result||{};out._api=base;return out}
-          if(j.status=='error')throw new Error(j.error||'Kaam fail ho gaya');
+          if(j.status=='error'){const je=new Error(j.error||'Kaam fail ho gaya');je._jobError=true;throw je}
           showProgress(resultId,j.percent||2,j.stage);
         }
         throw new Error('Bahut time lag gaya — dobara try karo');
-      }catch(e){lastErr=e;if(e.message&&!/fetch|network|load|timeout/i.test(e.message))throw e}
+      }catch(e){lastErr=e;if(e._jobError&&/bot|busy|502|roka/i.test(e.message))continue;if(e.message&&!/fetch|network|load|timeout/i.test(e.message))throw e}
     }
     _inflight=false;
     return await postJson(path,body);

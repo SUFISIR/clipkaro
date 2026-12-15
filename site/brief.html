@@ -99,4 +99,13 @@
 <h3>F. Future expansion</h3>
 <ul><li>Naya tool: TOOL_REGISTRY mein ek entry (id, name, desc, cat, icon, keywords, status) + backend endpoint + panel. Directory/search/cards apne aap ban jayenge; status 'soon' se 'active' karo jab test pass ho.</li></ul>
 </div>
-</main></body></html>
+</main><section><h2>Audit Upgrade Report (Dec 14, 2026)</h2>
+<h3>1. Audit (severity)</h3><ul>
+<li><b>Critical:</b> CORS * ; /probe+/egress debug endpoints khule; SSRF sirf unshorten par tha.</li>
+<li><b>High:</b> server list mismatch (api-3 gayab, dead api pehle); job-error par failover nahi; file path prefix check; koi cleanup/concurrency limit nahi.</li>
+<li><b>Medium:</b> batch &gt;5 chup-chaap kat jata tha; Shorts trim 180s validation nahi; no-audio merge/bgmusic fail; body size limit nahi; subprocess deadline kill-group nahi.</li>
+<li><b>Low:</b> manifest purana naam/rang; security headers gayab; og:image nahi.</li></ul>
+<h3>2. Fixes</h3><p>Upar ke sab fix: CORS sirf clipkaro.pages.dev, debug endpoints hataye, har URL par SSRF guard (private/local/password), commonpath file check, 6-ghante cleanup, 2-job concurrency, 64KB body limit, batch&gt;5 reject, Shorts 180s validation, no-audio silent-track, subprocess timer+killpg, frontend 5xx/job-error failover, servers api2/api-2/api-3/api, CSP+security headers, manifest Kaam Ke Tools.</p>
+<h3>3. Tests</h3><p>Automated: pytest 9/9 pass (health, shorten, JS reject, SSRF, probe 404, batch, body 413, CORS, headers). Live api2: shorten code, unshorten chain, thumbnail 1.0s, download 1.13MB, edit-speed, shorts trim clip — sab PASS.</p>
+<h3>4. Baki limitations</h3><p>Short-link DB har server ki apni disk par hai (shared persistent DB ke liye external DB signup chahiye); YouTube bot-wall kabhi-kabhi; muft server so jata hai (pehli request slow); DNS-rebinding ka poora ilaaj pinned-IP fetch hai jo yt-dlp ke saath sambhav nahi — guard+redirect check lagu hai.</p>
+<h3>5. Deploy</h3><p>Branch audit-upgrade → main merge → Cloudflare Pages auto + Render auto-deploy (ek baar, local test ke baad).</p></section></body></html>
