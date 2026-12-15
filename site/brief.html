@@ -1,7 +1,7 @@
 <!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ClipKaro — Website Brief</title>
+<title>Kaam Ke Tools — Website Brief</title>
 <style>body{margin:0;font-family:system-ui,sans-serif;background:#fff8f0;color:#222}main{max-width:720px;margin:0 auto;padding:24px 16px 48px}h1{color:#7c2d12}h2{margin-top:28px}li{margin:7px 0;line-height:1.55}.card{background:#fff;border:1px solid #f0ddc8;border-radius:14px;padding:16px}button{background:#ea580c;color:#fff;border:0;padding:13px 20px;border-radius:10px;font-weight:800;cursor:pointer}a{color:#ea580c}</style></head><body><main>
-<h1>✂️ ClipKaro — Website Brief</h1>
+<h1>✂️ Kaam Ke Tools — Website Brief</h1>
 <p><b>Website:</b> <a href="https://clipkaro.pages.dev">clipkaro.pages.dev</a> · muft, koi login nahi, phone/computer browser mein khulti hai, app ki tarah install bhi hoti hai.</p>
 <button onclick="navigator.clipboard.writeText(location.href);this.textContent='✅ Link copy ho gaya'">📋 Is brief ka link copy karo</button>
 
@@ -38,11 +38,29 @@
 <li><b>3 server (failover):</b> website khulte hi teeno engine server (clipkaro-api, -2, -3) check hote hain, jo sabse tez jawab de wahi use hota hai; ek fail ho toh dusra apne aap try hota hai. Frontend Cloudflare CDN par hai isliye page turant khulta hai.</li>
 <li><b>Kaggle/Colab:</b> ye lambe samay chalne wale server nahi hain (session band ho jata hai, pakka address nahi milta), isliye website ka main engine nahi ban sakte. Jab woh uplabdh hon, chat mein link bhejoge toh wahan extra worker ki tarah kaam le sakte hain — website ke liye upar wale 3 server hi bharosemand hain.</li>
 </ul>
+<h2>GitHub open-source jo kaam aaya / jaancha gaya</h2>
+<ul>
+<li><a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a> (Unlicense) — <b>integrated</b>, download engine, 1752 sites.</li>
+<li><a href="https://github.com/FFmpeg/FFmpeg">FFmpeg</a> (LGPL/GPL) — <b>integrated</b>, Shorts/edit/GIF/compress/merge/music.</li>
+<li><a href="https://github.com/imputnet/cobalt">cobalt</a> (API AGPL-3.0, web CC-BY-NC-SA) — jaancha; frontend licence commercial use rokta hai isliye copy nahi kiya, apna UI banaya.</li>
+<li><a href="https://github.com/alexta69/metube">MeTube</a> (AGPL) — yt-dlp web UI ka idea jaancha, code nahi liya.</li>
+<li><a href="https://github.com/mikf/gallery-dl">gallery-dl</a> (GPLv2) — photo/image download ke liye aage jod sakte hain.</li>
+<li><a href="https://github.com/getshlink/shlink">Shlink</a>, <a href="https://github.com/YOURLS/YOURLS">YOURLS</a>, <a href="https://github.com/thedevs-network/kutt">Kutt</a> (sab MIT) — shortener design jaancha; apna halka shortener banaya taaki alag PHP/Node server na lage.</li>
+<li><a href="https://github.com/aria2/aria2">aria2</a> (GPLv2) — tez download ke liye jaancha; abhi yt-dlp ke 8 parallel hisse use ho rahe hain.</li>
+</ul>
+<h2>Production suraksha</h2>
+<ul>
+<li>Rate limiting: ek IP se zyada request par 429 (spam rok).</li>
+<li>Shortener: unique 6-akshar ID, redirect, link validation, private/program-file link block, database mein save.</li>
+<li>Frontend mein koi API key nahi; loading/success/error har tool mein dikhta hai; koi nakli button nahi.</li>
+<li>Privacy, Terms, About, Contact page footer mein hain.</li>
+<li>Sirf lawful/permission wala content; private/DRM bypass nahi hota.</li>
+</ul>
 <h2>Sachai / limits</h2>
 <ul>
 <li>Private ya login wali video/post download nahi hogi.</li>
 <li>Captcha ya ad-timer wala link Link Check mein wahi rukega — bypass nahi hota.</li>
-<li>Chhote link (shortener wale) server restart par mit sakte hain.</li>
+<li>Chhote link database mein save hote hain, par muft server ki disk restart par saaf ho sakti hai — hamesha ke liye pakka karne ko alag persistent database lagega.</li>
 <li>Muft server hai — pehli baar khulne mein ~1 minute lag sakta hai, lambi video mein time lagega.</li>
 <li>Sirf apni ya permission (rights-cleared) wali video use karo.</li>
 </ul>

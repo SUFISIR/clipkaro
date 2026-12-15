@@ -1,4 +1,4 @@
-import os, re, shutil, subprocess, uuid, glob, json, secrets, string
+import os, re, shutil, subprocess, uuid, glob, json, secrets, string, time, sqlite3, threading
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, RedirectResponse
@@ -6,6 +6,23 @@ from pydantic import BaseModel
 
 app = FastAPI(title="ClipKaro API")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Rate limiting / spam protection (per IP, in-memory)
+from fastapi import Request
+from fastapi.responses import JSONResponse
+_hits = {}; _lock = threading.Lock()
+HEAVY = ("/shorts","/download","/batch","/edit","/merge","/bgmusic","/thumbnail")
+@app.middleware("http")
+async def rate_limit(request: Request, call_next):
+    if request.method == "POST":
+        ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
+        limit = 12 if request.url.path.startswith(HEAVY) else 30
+        now = time.time()
+        with _lock:
+            _hits[ip] = [t for t in _hits.get(ip, []) if now - t < 60]
+            if len(_hits[ip]) >= limit:
+                return JSONResponse({"detail": "Bahut zyada request — 1 minute ruk kar phir try karo."}, status_code=429)
+            _hits[ip].append(now)
+    return await call_next(request)
 ROOT = "/tmp/clipkaro"; os.makedirs(ROOT, exist_ok=True)
 
 class ShortsReq(BaseModel):
@@ -364,26 +381,41 @@ def bgmusic(req: BgReq):
          "-shortest", "-movflags", "+faststart", os.path.join(d, "out-bgmusic.mp4")])
     os.remove(src); os.remove(mus[0]); return listing(d, job)
 
-_SHORT_FILE = os.path.join(ROOT, "shortlinks.json")
-def _shorts_db():
-    try: return json.load(open(_SHORT_FILE))
-    except Exception: return {}
+_DB = os.path.join(ROOT, "clipkaro.db")
+def _db():
+    c = sqlite3.connect(_DB)
+    c.execute("CREATE TABLE IF NOT EXISTS shortlinks(code TEXT PRIMARY KEY, url TEXT, created INTEGER)")
+    return c
 @app.post("/shorten")
 def shorten(req: UrlReq):
     url = req.url.strip()
-    if not url.startswith("http"): raise HTTPException(400, "Sahi link daalo.")
-    db = _shorts_db()
-    for code, u in db.items():
-        if u == url: return {"code": code, "url": url}
-    code = "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(6))
-    while code in db: code = "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(6))
-    db[code] = url; json.dump(db, open(_SHORT_FILE, "w"))
-    return {"code": code, "url": url}
+    if len(url) > 2048 or not url.startswith(("http://", "https://")):
+        raise HTTPException(400, "Sahi link daalo (http/https se shuru).")
+    from urllib.parse import urlparse as _up
+    pp = _up(url)
+    if pp.username or pp.password:
+        raise HTTPException(400, "Password wala link short nahi hoga.")
+    _h = (pp.hostname or "").lower()
+    if not _h or _h == "localhost" or _h.endswith((".local", ".internal")) or re.fullmatch(r"(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.)[\d.]+", _h):
+        raise HTTPException(400, "Private/local address ka chhota link nahi banega.")
+    if re.search(r"\.(exe|apk|scr|bat|msi)(\?|$)", url, re.I):
+        raise HTTPException(400, "Program file wala link short nahi hoga (abuse rokne ke liye).")
+    c = _db()
+    row = c.execute("SELECT code FROM shortlinks WHERE url=?", (url,)).fetchone()
+    if row: return {"code": row[0], "url": url}
+    for _ in range(20):
+        code = "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(6))
+        try:
+            c.execute("INSERT INTO shortlinks VALUES(?,?,?)", (code, url, int(time.time()))); c.commit()
+            return {"code": code, "url": url}
+        except sqlite3.IntegrityError:
+            continue
+    raise HTTPException(500, "Chhota link nahi ban paya, dobara try karo.")
 @app.get("/s/{code}")
 def short_go(code: str):
-    url = _shorts_db().get(code)
-    if not url: raise HTTPException(404, "Ye chhota link nahi mila (server restart par purane link mit sakte hain).")
-    return RedirectResponse(url, status_code=302)
+    row = _db().execute("SELECT url FROM shortlinks WHERE code=?", (code,)).fetchone()
+    if not row: raise HTTPException(404, "Ye chhota link nahi mila (muft server restart par purane link mit sakte hain).")
+    return RedirectResponse(row[0], status_code=302)
 
 @app.get("/ping")
 def ping(): return {"ok": True}

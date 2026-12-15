@@ -1,24 +1,28 @@
 <!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ClipKaro — Shorts, Downloader, Link Check aur Video Tools</title>
+<title>Kaam Ke Tools — Video Downloader, Shorts, Link Shortener</title>
 <link rel="preconnect" href="https://clipkaro-api.onrender.com" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg">
 <meta name="theme-color" content="#7c2d12">
 <meta name="description" content="Link daalo — Shorts banao, kisi bhi site se video/MP3 download, thumbnail, GIF, compress, merge, speed, reverse, link check, short link, speed test. Highest quality, chhoti file, muft.">
 <style>
-:root{--bg:#fff8f0;--card:#fff;--text:#222;--muted:#666;--line:#f0ddc8;--brand:#7c2d12;--accent:#ea580c;--soft:#fff7ed;--softline:#fed7aa}
-body.dark{--bg:#171310;--card:#241d18;--text:#f3ece5;--muted:#b8a99b;--line:#3d322a;--soft:#2c231c;--softline:#4a3a2e}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
-header{background:var(--brand);color:#fff;padding:24px 16px;text-align:center;position:relative}
-h1{margin:0;font-size:34px}header p{margin:6px 0 0;opacity:.92}
+:root{--bg:#0f0a1f;--card:#1b1433;--text:#ece9ff;--muted:#a79fd0;--line:#32265c;--brand:#7c3aed;--accent:#2563eb;--soft:#221a42;--softline:#3b2d6e}
+body.light{--bg:#f4f2ff;--card:#fff;--text:#1e1b33;--muted:#5b5680;--line:#ddd6fe;--soft:#eef2ff;--softline:#c7d2fe}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1000px 500px at 50% -100px,#3b1d7a 0,var(--bg) 60%);color:var(--text);min-height:100vh}
+body.light{background:var(--bg)}
+header{padding:34px 16px 10px;text-align:center;position:relative}
+h1{margin:0;font-size:38px;font-weight:800;background:linear-gradient(90deg,#c4b5fd,#60a5fa);-webkit-background-clip:text;background-clip:text;color:transparent}
+header p{margin:8px 0 0;color:var(--muted)}
 .topbtns{position:absolute;top:12px;right:12px;display:flex;gap:6px}
-.topbtns button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;font-weight:700}
-main{max-width:720px;margin:0 auto;padding:18px 14px 40px}
-.tabs{display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}.tabs button{flex:1;min-width:100px;padding:12px 6px;border:2px solid var(--brand);background:var(--card);color:var(--text);border-radius:12px;font-size:15px;font-weight:700;cursor:pointer}
-.tabs button.on{background:var(--brand);color:#fff}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
-label{display:block;font-weight:700;margin:14px 0 6px}input,select,textarea{width:100%;padding:13px;border:1px solid #bbb;border-radius:10px;font-size:16px;background:var(--card);color:var(--text)}
+.topbtns button{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;font-weight:700}
+main{max-width:760px;margin:0 auto;padding:18px 14px 40px}
+.tabs{display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}.tabs button{flex:1;min-width:100px;padding:12px 6px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
+.tabs button.on{background:linear-gradient(90deg,var(--brand),var(--accent));color:#fff;border-color:transparent}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+label{display:block;font-weight:700;margin:14px 0 6px}input,select,textarea{width:100%;padding:13px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--soft);color:var(--text);font-family:inherit}
 .row{display:flex;gap:10px}.row>div{flex:1}
-.go{width:100%;margin-top:18px;padding:16px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-size:18px;font-weight:800;cursor:pointer}
+.go{width:100%;margin-top:18px;padding:16px;border:0;border-radius:12px;background:linear-gradient(90deg,var(--brand),var(--accent));color:#fff;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit}
 .go:disabled{opacity:.5}.note{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.5}
 #out{margin-top:16px}.clip{background:var(--soft);border:1px solid var(--softline);border-radius:12px;padding:12px;margin:10px 0;word-break:break-word}
 .clip a.btn{display:inline-block;margin:8px 6px 0 0;background:#16a34a;color:#fff;padding:10px 16px;border-radius:9px;text-decoration:none;font-weight:700}
@@ -26,13 +30,14 @@ label{display:block;font-weight:700;margin:14px 0 6px}input,select,textarea{widt
 video,img.thumb{width:100%;max-height:420px;border-radius:10px;background:#000}
 #ctx{margin-top:14px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.chips button{padding:11px 14px;border-radius:999px;border:2px solid var(--accent);background:var(--card);color:var(--text);font-weight:700;cursor:pointer;font-size:15px}
-.chips button:active{background:var(--accent);color:#fff}
+.chips button{padding:11px 14px;border-radius:999px;border:1px solid var(--brand);background:var(--card);color:var(--text);font-weight:700;cursor:pointer;font-size:15px;font-family:inherit}
+.chips button:active{background:var(--brand);color:#fff}
 .hist{font-size:14px}.hist div{padding:8px 0;border-bottom:1px solid var(--line);word-break:break-all}
-footer{text-align:center;color:var(--muted);font-size:13px;padding:20px}footer a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:13px;padding:20px}footer a{color:#93c5fd}
+@media(max-width:560px){h1{font-size:30px}.row{flex-direction:column;gap:0}}
 </style></head><body>
-<header><div class="topbtns"><button onclick="toggleLang()" id="langBtn">EN</button><button onclick="toggleDark()">🌙</button></div>
-<h1>✂️ ClipKaro</h1><p data-hi="Link daalo — jo kaam us link par ho sakta hai, wahi options dikhenge." data-en="Paste a link — only the tools that work for that link will appear.">Link daalo — jo kaam us link par ho sakta hai, wahi options dikhenge.</p></header>
+<header><div class="topbtns"><button onclick="toggleLang()" id="langBtn">EN</button><button onclick="toggleDark()">☀️/🌙</button></div>
+<h1>🛠️ Kaam Ke Tools</h1><p data-hi="Link daalo — jo kaam us link par ho sakta hai, wahi options dikhenge." data-en="Paste a link — only the tools that work for that link will appear.">Link daalo — jo kaam us link par ho sakta hai, wahi options dikhenge.</p></header>
 <main>
 
 <section class="card">
@@ -114,7 +119,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:20px}footer a
 
 <div id="out"></div>
 </main>
-<footer>ClipKaro — muft, koi login nahi · <a href="/brief">Website ki poori brief</a></footer>
+<footer>Kaam Ke Tools — muft, koi login nahi · <a href="/brief">Brief</a> · <a href="/about">About</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/contact">Contact</a></footer>
 <script>
 let API="https://clipkaro-api.onrender.com";
 const SERVERS=["https://clipkaro-api.onrender.com","https://clipkaro-api-2.onrender.com","https://clipkaro-api-3.onrender.com"];
@@ -154,7 +159,7 @@ function show(d,link,tool){
     +'<a class="btn share" target="_blank" href="https://wa.me/?text='+encodeURIComponent(url)+'">WhatsApp</a>'
     +'<a class="btn tg" target="_blank" href="https://t.me/share/url?url='+encodeURIComponent(url)+'">Telegram</a></div>'}).join('');
   if(d.errors&&d.errors.length)html+='<div class="clip">⚠️ Kuch link fail hue:<br>'+d.errors.map(e=>esc(e.url)+' — '+esc(e.error)).join('<br>')+'</div>';
-  $('out').innerHTML=html||'Koi file nahi bani.';
+  $('out').innerHTML=(html?'<div class="clip">✅ Ho gaya!</div>'+html:'Koi file nahi bani.');
   $('out').scrollIntoView({behavior:'smooth'});
 }
 function err(e){$('out').innerHTML='<div class="clip">❌ '+esc(e.message)+'</div>'}
@@ -234,8 +239,8 @@ async function speedtest(){busy($('b5b'),1);$('out').innerHTML='<div class="clip
  }catch(e){err(e)}busy($('b5b'),0)}
 
 /* ---- Dark / language / PWA ---- */
-function toggleDark(){document.body.classList.toggle('dark');localStorage.setItem('ck_dark',document.body.classList.contains('dark')?'1':'')}
-if(localStorage.getItem('ck_dark'))document.body.classList.add('dark');
+function toggleDark(){document.body.classList.toggle('light');localStorage.setItem('ck_dark',document.body.classList.contains('light')?'1':'')}
+if(localStorage.getItem('ck_dark'))document.body.classList.add('light');
 let lang=localStorage.getItem('ck_lang')||'hi';
 function applyLang(){document.querySelectorAll('[data-hi]').forEach(el=>el.textContent=el.dataset[lang]);$('langBtn').textContent=lang=='hi'?'EN':'हिंदी'}
 function toggleLang(){lang=lang=='hi'?'en':'hi';localStorage.setItem('ck_lang',lang);applyLang()}
