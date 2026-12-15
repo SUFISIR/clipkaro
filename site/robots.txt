@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://clipkaro.pages.dev/sitemap.xml

@@ -1,96 +1,216 @@
-<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kaam Ke Tools — Video Downloader, Shorts, Link Shortener</title>
-<link rel="preconnect" href="https://clipkaro-api.onrender.com" crossorigin>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090b14">
+<title>Kaam Ke Tools — Har Kaam Ka Ek Tool</title>
+<meta name="description" content="Kaam Ke Tools - Download supported videos, make Shorts, check ad links and shorten long links with simple online tools.">
+<link rel="canonical" href="https://clipkaro.pages.dev/">
+<meta property="og:title" content="Kaam Ke Tools — Har kaam ka, ek tool.">
+<meta property="og:description" content="Download videos. Shorten links. Make digital work easier.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://clipkaro.pages.dev/">
+<meta name="twitter:card" content="summary">
 <link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg">
-<meta name="theme-color" content="#7c2d12">
-<meta name="description" content="Link daalo — Shorts banao, kisi bhi site se video/MP3 download, thumbnail, GIF, compress, merge, speed, reverse, link check, short link, speed test. Highest quality, chhoti file, muft.">
+<link rel="preconnect" href="https://clipkaro-api.onrender.com" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Kaam Ke Tools","url":"https://clipkaro.pages.dev/","applicationCategory":"UtilitiesApplication","operatingSystem":"Web"}</script>
 <style>
-:root{--bg:#0f0a1f;--card:#1b1433;--text:#ece9ff;--muted:#a79fd0;--line:#32265c;--brand:#7c3aed;--accent:#2563eb;--soft:#221a42;--softline:#3b2d6e}
-body.light{--bg:#f4f2ff;--card:#fff;--text:#1e1b33;--muted:#5b5680;--line:#ddd6fe;--soft:#eef2ff;--softline:#c7d2fe}
-*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1000px 500px at 50% -100px,#3b1d7a 0,var(--bg) 60%);color:var(--text);min-height:100vh}
-body.light{background:var(--bg)}
-header{padding:34px 16px 10px;text-align:center;position:relative}
-h1{margin:0;font-size:38px;font-weight:800;background:linear-gradient(90deg,#c4b5fd,#60a5fa);-webkit-background-clip:text;background-clip:text;color:transparent}
-header p{margin:8px 0 0;color:var(--muted)}
-.topbtns{position:absolute;top:12px;right:12px;display:flex;gap:6px}
-.topbtns button{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;font-weight:700}
-main{max-width:760px;margin:0 auto;padding:18px 14px 40px}
-.tabs{display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}.tabs button{flex:1;min-width:100px;padding:12px 6px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
-.tabs button.on{background:linear-gradient(90deg,var(--brand),var(--accent));color:#fff;border-color:transparent}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
-label{display:block;font-weight:700;margin:14px 0 6px}input,select,textarea{width:100%;padding:13px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--soft);color:var(--text);font-family:inherit}
-.row{display:flex;gap:10px}.row>div{flex:1}
-.go{width:100%;margin-top:18px;padding:16px;border:0;border-radius:12px;background:linear-gradient(90deg,var(--brand),var(--accent));color:#fff;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit}
-.go:disabled{opacity:.5}.note{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.5}
-#out{margin-top:16px}.clip{background:var(--soft);border:1px solid var(--softline);border-radius:12px;padding:12px;margin:10px 0;word-break:break-word}
+:root{--bg:#090b14;--surface:#111522;--surface2:#171c2c;--border:#252b3d;--text:#f5f6ff;--muted:#929bb1;--purple:#8b5cf6;--blue:#4385ff;--gradient:linear-gradient(110deg,#8b5cf6,#4385ff)}
+body.light{--bg:#f4f2ff;--surface:#fff;--surface2:#eef2ff;--border:#ddd6fe;--text:#1e1b33;--muted:#5b5680}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:Inter,sans-serif;min-height:100vh;overflow-x:hidden}
+button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}
+.background-glow{position:fixed;width:500px;height:500px;background:#7142e7;opacity:.12;filter:blur(160px);border-radius:50%;top:-220px;left:35%;pointer-events:none}
+header{min-height:76px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:10px 7%;position:sticky;top:0;background:rgba(9,11,20,.92);backdrop-filter:blur(18px);z-index:20}
+body.light header{background:rgba(244,242,255,.92)}
+.logo{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:800;letter-spacing:-.8px}
+.logo-icon{width:39px;height:39px;background:var(--gradient);border-radius:12px;display:grid;place-items:center;color:#fff}
+.logo-icon i,.logo-icon svg{width:21px}.logo-name span{color:#a88aff}
+.logo-name small{display:block;font-size:9px;color:#a5acc0;font-weight:500;letter-spacing:1px;margin-top:3px}
+.nav{display:flex;align-items:center;gap:30px;color:var(--muted);font-size:13px}.nav a:hover{color:var(--text)}
+.header-btn{border:1px solid var(--border);background:var(--surface);color:var(--text);padding:11px 17px;border-radius:10px;font-size:12px}
+main{max-width:1150px;margin:auto;padding:85px 25px 70px}
+.hero{text-align:center;max-width:760px;margin:auto}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;color:#c3a9ff;border:1px solid #493477;background:#201633;padding:8px 14px;border-radius:30px;font-size:11px;font-weight:600;margin-bottom:25px}
+.dot{width:7px;height:7px;background:#a78bfa;border-radius:50%}
+h1{font-size:clamp(38px,6vw,66px);line-height:1.12;letter-spacing:-3px;font-weight:800}
+.gradient-text{background:var(--gradient);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--muted);line-height:1.8;max-width:590px;margin:22px auto 0;font-size:14px}
+.tools-container{max-width:760px;margin:55px auto 0;background:var(--surface);border:1px solid var(--border);border-radius:22px;padding:10px;box-shadow:0 30px 100px #0006}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px;background:#0b0e19;border-radius:14px}
+body.light .tabs{background:var(--surface2)}
+.tab{border:0;background:transparent;color:var(--muted);padding:15px 6px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:13px;transition:.2s}
+.tab.active{background:var(--gradient);color:white;box-shadow:0 5px 20px #7047dd44}.tab i,.tab svg{width:17px}
+.tool-panel{padding:32px 25px 28px}.tool-panel h2{font-size:20px;letter-spacing:-.5px;margin-bottom:9px}
+.description{color:var(--muted);font-size:12px;line-height:1.7;margin-bottom:25px}
+.url-box{display:flex;align-items:center;background:#0b0e19;border:1px solid var(--border);border-radius:12px;padding:7px 8px 7px 15px;gap:10px;transition:.2s;margin-top:8px}
+body.light .url-box{background:var(--surface2)}
+.url-box:focus-within{border-color:var(--purple);box-shadow:0 0 0 3px #8b5cf622}
+.url-box>i,.url-box>svg{width:19px;color:#9a83d9;flex-shrink:0}
+.url-box input{min-width:0;flex:1;background:transparent;border:0;outline:0;color:var(--text);padding:13px 0;font-size:13px}
+.url-box input::placeholder{color:#626b80}
+.paste-btn{border:0;color:#c7b4ff;background:#27203c;padding:10px 13px;border-radius:8px;font-size:11px;font-weight:600}
+.primary-btn{width:100%;border:0;border-radius:11px;background:var(--gradient);color:white;font-size:13px;font-weight:700;padding:17px;margin-top:17px;display:flex;align-items:center;justify-content:center;gap:10px;transition:.2s}
+.primary-btn:hover{transform:translateY(-2px);box-shadow:0 10px 30px #7650ed44}.primary-btn:disabled{opacity:.6;cursor:wait}
+.options{display:flex;justify-content:space-between;gap:15px;margin-top:18px}
+.option{flex:1;background:#0b0e19;border:1px solid var(--border);padding:12px;border-radius:10px}
+body.light .option{background:var(--surface2)}
+.option label{display:block;font-size:10px;color:var(--muted);margin-bottom:8px}
+.option select,.option input{width:100%;color:var(--text);background:transparent;border:0;outline:0;font-size:12px}
+.option select option{background:#111522;color:#fff}
+.result{display:none;margin-top:20px;background:#101a20;border:1px solid #285e4b;border-radius:12px;padding:17px;font-size:12px;line-height:1.7;color:#b8e9d1;overflow-wrap:anywhere}
+.result.show{display:block}.result.error{background:#24151a;border-color:#773544;color:#ffc0c9}
+.result-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;flex-wrap:wrap}
+.copy-btn{border:1px solid #416a58;color:#c6f5dc;background:#17382b;padding:9px 13px;border-radius:8px;font-size:11px;white-space:nowrap}
+.trust{display:flex;justify-content:center;gap:25px;flex-wrap:wrap;margin:24px auto 0;color:var(--muted);font-size:10px}
+.trust span{display:flex;gap:6px;align-items:center}.trust i,.trust svg{width:14px;color:#9d84ff}
+.section{margin-top:100px}.section-heading{text-align:center;margin-bottom:38px}
+.section-heading h2{font-size:30px;letter-spacing:-1px}.section-heading p{color:var(--muted);font-size:12px;margin-top:12px}
+.feature-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:17px}
+.feature{background:var(--surface);border:1px solid var(--border);border-radius:15px;padding:24px;transition:.25s;text-align:left;color:var(--text);width:100%}
+.feature:hover{transform:translateY(-5px);border-color:#6550a2}
+.feature-icon{width:43px;height:43px;border-radius:12px;background:#261d40;color:#b89aff;display:grid;place-items:center;margin-bottom:19px}
+.feature h3{font-size:14px;margin-bottom:10px}.feature p{font-size:11px;line-height:1.8;color:var(--muted)}
+.badge{display:inline-block;font-size:9px;font-weight:700;padding:3px 8px;border-radius:20px;background:#201633;color:#c3a9ff;margin-bottom:8px}
+.badge.soon{background:#2a2f45;color:#929bb1}
+.search-box{max-width:560px;margin:0 auto 26px}
+.how{margin-top:100px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:38px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:25px;margin-top:35px}
+.step-number{font-size:26px;font-weight:800;color:#9874f7;margin-bottom:12px}
+.step h3{font-size:13px;margin-bottom:8px}.step p{font-size:11px;line-height:1.8;color:var(--muted)}
+footer{border-top:1px solid var(--border);padding:35px 7%;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;color:var(--muted);font-size:11px}
+.footer-links{display:flex;gap:20px;flex-wrap:wrap}footer a:hover{color:var(--text)}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+.clip{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;margin:10px 0;word-break:break-word;color:var(--text)}
 .clip a.btn{display:inline-block;margin:8px 6px 0 0;background:#16a34a;color:#fff;padding:10px 16px;border-radius:9px;text-decoration:none;font-weight:700}
 .clip a.share{background:#25d366}.clip a.tg{background:#229ed9}
 video,img.thumb{width:100%;max-height:420px;border-radius:10px;background:#000}
-#ctx{margin-top:14px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.chips button{padding:11px 14px;border-radius:999px;border:1px solid var(--brand);background:var(--card);color:var(--text);font-weight:700;cursor:pointer;font-size:15px;font-family:inherit}
-.chips button:active{background:var(--brand);color:#fff}
-.hist{font-size:14px}.hist div{padding:8px 0;border-bottom:1px solid var(--line);word-break:break-all}
-footer{text-align:center;color:var(--muted);font-size:13px;padding:20px}footer a{color:#93c5fd}
-:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
-@media(max-width:560px){h1{font-size:30px}.row{flex-direction:column;gap:0}}
-</style></head><body>
-<header><div class="topbtns"><button type="button" onclick="toggleLang()" id="langBtn">EN</button><button type="button" onclick="toggleDark()">☀️/🌙</button></div>
-<h1>🛠️ Kaam Ke Tools</h1><p data-hi="Link daalo — jo kaam us link par ho sakta hai, wahi options dikhenge." data-en="Paste a link — only the tools that work for that link will appear.">Link daalo — jo kaam us link par ho sakta hai, wahi options dikhenge.</p></header>
+.chips button{padding:11px 14px;border-radius:999px;border:1px solid var(--purple);background:var(--surface);color:var(--text);font-weight:700;cursor:pointer;font-size:14px}
+.hist{font-size:13px;color:var(--muted)}.hist div{padding:8px 0;border-bottom:1px solid var(--border);word-break:break-all}
+textarea{width:100%;background:#0b0e19;border:1px solid var(--border);border-radius:12px;color:var(--text);padding:13px;font-size:13px;margin-top:8px}
+label.flabel{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-top:16px}
+@media(max-width:700px){header{padding:10px 16px}.nav{display:none}main{padding:65px 15px 55px}h1{letter-spacing:-2px}.hero p{font-size:12px}.tools-container{margin-top:38px}.tool-panel{padding:25px 12px}.tab{font-size:11px;padding:13px 4px}.feature-grid{grid-template-columns:1fr}.section{margin-top:75px}.steps{grid-template-columns:1fr}.how{padding:25px}.options{gap:8px;flex-direction:column}.trust{gap:13px}footer{padding:30px 20px}}
+</style>
+</head>
+<body>
+<div class="background-glow"></div>
+<header>
+<a href="#" class="logo"><div class="logo-icon"><i data-lucide="zap"></i></div>
+<div class="logo-name">Kaam Ke <span>Tools</span><small>काम के टूल्स</small></div></a>
+<nav class="nav"><a href="#tools">Tools</a><a href="#features">Features</a><a href="#more-tools">More Tools</a><a href="#how">How it works</a></nav>
+<div style="display:flex;gap:8px"><button type="button" class="header-btn" onclick="toggleDark()" aria-label="Dark ya light mode">☀️/🌙</button>
+<button type="button" class="header-btn" onclick="toggleLang()" id="langBtn">EN</button>
+<a href="#tools" class="header-btn">Get Started ↗</a></div>
+</header>
 <main>
-
-<section class="card">
-<label for="mainLink" data-hi="🔗 Pehle link yahan paste karo" data-en="🔗 Paste your link here first">🔗 Pehle link yahan paste karo</label>
-<input id="mainLink" placeholder="YouTube / Instagram / X / TikTok / bit.ly / koi bhi link" oninput="detect()" onpaste="setTimeout(detect,50)">
-<div id="ctx"></div>
+<section class="hero">
+<div class="eyebrow"><span class="dot"></span> YOUR EVERYDAY DIGITAL TOOLKIT</div>
+<h1>Har kaam ka,<br><span class="gradient-text">ek tool.</span></h1>
+<p data-hi="Kaam Ke Tools mein swagat hai. Link paste karo — sirf wahi options dikhenge jo us link par kaam karte hain. Video download, Shorts, link check, chhota link, sab ek jagah." data-en="Welcome to Kaam Ke Tools. Paste a link — only the tools that work for that link will appear. Download videos, shorten links and make your digital work easier.">Kaam Ke Tools mein swagat hai. Link paste karo — sirf wahi options dikhenge jo us link par kaam karte hain.</p>
 </section>
 
-<div class="tabs" role="tablist" aria-label="Tools">
-<button type="button" role="tab" aria-selected="true" aria-controls="p1" id="t1" class="on" onclick="tab(1)">🎬 Shorts</button>
-<button type="button" role="tab" aria-selected="false" aria-controls="p2" id="t2" onclick="tab(2)">⬇️ Download</button>
-<button type="button" role="tab" aria-selected="false" aria-controls="p3" id="t3" onclick="tab(3)">🔗 Link Check</button>
-<button type="button" role="tab" aria-selected="false" aria-controls="p4" id="t4" onclick="tab(4)">🎞️ Edit</button>
-<button type="button" role="tab" aria-selected="false" aria-controls="p5" id="t5" onclick="tab(5)">🧰 More</button>
+<section class="tools-container" id="tools">
+<div class="tool-panel" style="padding-bottom:6px">
+<h2 id="mainLinkLabel">🔗 Pehle link paste karo</h2>
+<p class="description">Link dalte hi usi link ke saare option neeche aa jayenge — pehle nahi.</p>
+<div class="url-box"><i data-lucide="link"></i>
+<input id="mainLink" type="url" aria-labelledby="mainLinkLabel" placeholder="YouTube / Instagram / X / TikTok / bit.ly / koi bhi link" oninput="detect()" onpaste="setTimeout(detect,50)">
+<button type="button" class="paste-btn" onclick="pasteUrl('mainLink')">Paste</button></div>
+<div id="ctx" aria-live="polite"></div>
 </div>
 
-<section class="card" role="tabpanel" aria-labelledby="t1" id="p1">
-<label for="surl">YouTube video link</label><input id="surl" placeholder="https://youtube.com/watch?v=...">
-<div class="row"><div><label for="start">Start (khali = shuru)</label><input id="start" placeholder="2:10"></div>
-<div><label for="end">End (khali = poora)</label><input id="end" placeholder="2:55"></div></div>
-<div class="row"><div><label for="part">Clip length</label>
-<select id="part"><option value="180">3 minute (Shorts max)</option><option value="60">60 second</option><option value="45">45 second</option><option value="30">30 second</option></select></div>
-<div><label for="squality">Quality</label><select id="squality"><option value="2160">4K source</option><option value="1080" selected>1080p</option><option value="720">720p</option></select></div></div>
-<button type="button" class="go" id="b1" onclick="shorts()">🎬 Shorts Banao</button>
-<p class="note">1080×1920 vertical, highest quality, file chhoti. Time frame doge toh sirf wahi hissa. Apni/permission wali video hi use karo.</p>
-</section>
+<div class="tabs" role="tablist" aria-label="Tools" id="tablist">
+<button type="button" role="tab" id="tab-download" aria-selected="true" aria-controls="downloadPanel" class="tab active" onclick="switchTool('download')"><i data-lucide="download"></i> Video Downloader</button>
+<button type="button" role="tab" id="tab-short" aria-selected="false" aria-controls="shortPanel" class="tab" tabindex="-1" onclick="switchTool('short')"><i data-lucide="link-2"></i> Link Shortener</button>
+<button type="button" role="tab" id="tab-shorts" aria-selected="false" aria-controls="shortsPanel" class="tab" tabindex="-1" onclick="switchTool('shorts')"><i data-lucide="scissors"></i> Shorts Banao</button>
+<button type="button" role="tab" id="tab-check" aria-selected="false" aria-controls="checkPanel" class="tab" tabindex="-1" onclick="switchTool('check')"><i data-lucide="shield-check"></i> Link Check</button>
+<button type="button" role="tab" id="tab-edit" aria-selected="false" aria-controls="editPanel" class="tab" tabindex="-1" onclick="switchTool('edit')"><i data-lucide="wand-2"></i> Edit Tools</button>
+<button type="button" role="tab" id="tab-more" aria-selected="false" aria-controls="morePanel" class="tab" tabindex="-1" onclick="switchTool('more')"><i data-lucide="layout-grid"></i> More</button>
+</div>
 
-<section class="card" role="tabpanel" aria-labelledby="t2" id="p2" hidden>
-<label for="durl">Kisi bhi website ka link</label><input id="durl" placeholder="Instagram / X / Facebook / TikTok / YouTube">
-<div class="row"><div><label for="dtype">Kya chahiye?</label>
-<select id="dtype" onchange="dtypeOpts()"><option value="video">Video</option><option value="audio">Audio MP3</option></select></div>
-<div id="wrapQuality"><label for="dquality">MP4 Quality (resolution)</label><select id="dquality"><option value="2160">4K</option><option value="1080" selected>1080p</option><option value="720">720p</option><option value="480">480p</option></select></div>
-<div id="wrapBitrate" hidden><label for="dbitrate">MP3 bitrate (kbps)</label><select id="dbitrate"><option>320</option><option>256</option><option>192</option><option>128</option></select></div></div>
-<label><input type="checkbox" id="dplaylist" style="width:auto"> Playlist hai — pehle 10 video download karo</label>
-<button type="button" class="go" id="b2" onclick="download()">⬇️ Download Karo</button>
-<label for="batchUrls">Ya ek saath kai link (batch, zyada se zyada 5 — har line mein ek)</label>
+<div class="tool-panel" id="downloadPanel" role="tabpanel" aria-labelledby="tab-download">
+<h2>Download your video</h2>
+<p class="description">Paste a supported public video URL to get started. Instagram, X, Facebook, TikTok, YouTube — 1752 websites.</p>
+<form id="downloadForm">
+<div class="url-box"><i data-lucide="link"></i>
+<input id="videoUrl" type="url" aria-label="Video URL" placeholder="Paste your video URL here...">
+<button type="button" class="paste-btn" onclick="pasteUrl('videoUrl')">Paste</button></div>
+<div class="options">
+<div class="option"><label for="format">FORMAT</label>
+<select id="format" onchange="formatOpts()"><option value="mp4">MP4 Video</option><option value="mp3">MP3 Audio</option></select></div>
+<div class="option"><label for="quality" id="qualityLabel">VIDEO QUALITY</label>
+<select id="quality"></select></div>
+</div>
+<label style="display:block;margin-top:14px;font-size:12px;color:var(--muted)"><input type="checkbox" id="dplaylist" style="width:auto"> Playlist hai — pehle 10 video download karo</label>
+<button type="submit" class="primary-btn" id="downloadBtn"><i data-lucide="download"></i> Process Video</button>
+</form>
+<div class="result" id="videoResult" role="status" aria-live="polite"></div>
+<label class="flabel" for="batchUrls">Ya ek saath kai link (batch, zyada se zyada 5 — har line mein ek)</label>
 <textarea id="batchUrls" rows="4" placeholder="https://...&#10;https://..."></textarea>
-<button type="button" class="go" id="b2b" onclick="batch()">⬇️ Batch Download</button>
-<p class="note">Private/login wali post nahi hogi. IDM style tez download — parallel hisse.</p>
-</section>
+<button type="button" class="primary-btn" id="batchBtn" onclick="batch()">⬇️ Batch Download</button>
+<p style="color:#727c91;font-size:10px;text-align:center;margin-top:17px;line-height:1.7">Only download content you own or are authorized to download. Private/login wali post nahi hogi.</p>
+</div>
 
-<section class="card" role="tabpanel" aria-labelledby="t3" id="p3" hidden>
-<label for="uurl">Chhota / ad wala link</label><input id="uurl" placeholder="bit.ly ya ad redirect wala link">
-<button type="button" class="go" id="b3" onclick="unshorten()">🔗 Asli Link Dikhao</button>
-<label for="shurl">Apna chhota link banao</label><input id="shurl" placeholder="Lamba link yahan daalo">
-<button type="button" class="go" id="b3b" onclick="shorten()">✂️ Chhota Link Banao</button>
-<p class="note">Link Check: fake ad redirect 📢 mark honge, asli jagah dikhegi. Captcha/ad-timer bypass nahi hoga. Chhote link server restart par mit sakte hain.</p>
-</section>
+<div class="tool-panel" id="shortPanel" role="tabpanel" aria-labelledby="tab-short" hidden>
+<h2>Shorten your link</h2>
+<p class="description">Turn long URLs into clean, easy-to-share links.</p>
+<form id="shortForm">
+<div class="url-box"><i data-lucide="globe"></i>
+<input id="longUrl" type="url" aria-label="Long URL" placeholder="Paste your long URL here...">
+<button type="button" class="paste-btn" onclick="pasteUrl('longUrl')">Paste</button></div>
+<button type="submit" class="primary-btn" id="shortBtn"><i data-lucide="scissors"></i> Shorten URL</button>
+</form>
+<div class="result" id="shortResult" role="status" aria-live="polite"></div>
+<p class="description" style="margin-top:14px">Note: muft server restart par purane chhote link mit sakte hain.</p>
+</div>
 
-<section class="card" role="tabpanel" aria-labelledby="t4" id="p4" hidden>
-<label for="eurl">Video link</label><input id="eurl" placeholder="Video ka link">
-<label for="eaction">Kaam chuno</label>
+<div class="tool-panel" id="shortsPanel" role="tabpanel" aria-labelledby="tab-shorts" hidden>
+<h2>🎬 Shorts Banao</h2>
+<p class="description">YouTube link se 1080×1920 vertical Shorts — clip 3 minute (Shorts max), time frame doge toh sirf wahi hissa, highest quality, file chhoti.</p>
+<form id="shortsForm">
+<div class="url-box"><i data-lucide="youtube"></i>
+<input id="surl" type="url" aria-label="YouTube video link" placeholder="https://youtube.com/watch?v=...">
+<button type="button" class="paste-btn" onclick="pasteUrl('surl')">Paste</button></div>
+<div class="options">
+<div class="option"><label for="start">START (khali = shuru)</label><input id="start" placeholder="2:10"></div>
+<div class="option"><label for="end">END (khali = poora)</label><input id="end" placeholder="2:55"></div>
+</div>
+<div class="options">
+<div class="option"><label for="part">CLIP LENGTH</label>
+<select id="part"><option value="180">3 minute (Shorts max)</option><option value="60">60 second</option><option value="45">45 second</option><option value="30">30 second</option></select></div>
+<div class="option"><label for="squality">QUALITY</label>
+<select id="squality"><option value="2160">4K source</option><option value="1080" selected>1080p</option><option value="720">720p</option></select></div>
+</div>
+<button type="submit" class="primary-btn" id="shortsBtn">🎬 Shorts Banao</button>
+</form>
+<div class="result" id="shortsResult" role="status" aria-live="polite"></div>
+</div>
+
+<div class="tool-panel" id="checkPanel" role="tabpanel" aria-labelledby="tab-check" hidden>
+<h2>🔗 Link Check</h2>
+<p class="description">Chhota / ad-redirect wala link daalo — poora rasta follow hokar fake ad hop 📢 mark honge aur asli jagah dikhegi. Captcha/ad-timer bypass nahi hoga.</p>
+<form id="checkForm">
+<div class="url-box"><i data-lucide="shield-check"></i>
+<input id="uurl" type="url" aria-label="Chhota ya ad wala link" placeholder="bit.ly ya ad redirect wala link">
+<button type="button" class="paste-btn" onclick="pasteUrl('uurl')">Paste</button></div>
+<button type="submit" class="primary-btn" id="checkBtn">🔗 Asli Link Dikhao</button>
+</form>
+<div class="result" id="checkResult" role="status" aria-live="polite"></div>
+</div>
+
+<div class="tool-panel" id="editPanel" role="tabpanel" aria-labelledby="tab-edit" hidden>
+<h2>🎞️ Edit Tools</h2>
+<p class="description">Speed badlo, ulta video, compress, GIF, merge, background music.</p>
+<form id="editForm">
+<div class="url-box"><i data-lucide="video"></i>
+<input id="eurl" type="url" aria-label="Video link" placeholder="Video ka link">
+<button type="button" class="paste-btn" onclick="pasteUrl('eurl')">Paste</button></div>
+<div class="options"><div class="option"><label for="eaction">KAAM CHUNO</label>
 <select id="eaction" onchange="editOpts()">
 <option value="speed">⏩ Speed badlo (slow/fast)</option>
 <option value="reverse">🔄 Ulta video (reverse)</option>
@@ -98,47 +218,213 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:20px}footer a
 <option value="gif">🎞️ GIF banao</option>
 <option value="merge">➕ Do video jodo (merge)</option>
 <option value="bgmusic">🎵 Background music lagao</option>
-</select>
-<div id="optSpeed"><label for="espeed">Speed</label><select id="espeed"><option value="0.5">0.5x slow</option><option value="0.75">0.75x</option><option value="1.5">1.5x</option><option value="2" selected>2x fast</option><option value="4">4x</option></select></div>
-<div class="row" id="optTime"><div><label for="estart">Start (khali = shuru)</label><input id="estart" placeholder="0:10"></div>
-<div><label for="eend">End (khali = poora)</label><input id="eend" placeholder="0:20"></div></div>
-<div id="optMerge" hidden><label for="eurl2">Dusri video ka link</label><input id="eurl2" placeholder="Dusra video link"></div>
-<div id="optBg" hidden><label for="emusic">Music ka link (YouTube/koi bhi)</label><input id="emusic" placeholder="Gaane ka link">
-<label for="evol">Music ki awaaz</label><select id="evol"><option value="0.15">Halki</option><option value="0.3" selected>Medium</option><option value="0.6">Tez</option></select></div>
-<button type="button" class="go" id="b4" onclick="edit()">🎞️ Banao</button>
-<p class="note">Reverse lambi video par time lega — chhota hissa (start-end) behtar hai.</p>
+</select></div>
+<div class="option" id="optSpeed"><label for="espeed">SPEED</label>
+<select id="espeed"><option value="0.5">0.5x slow</option><option value="0.75">0.75x</option><option value="1.5">1.5x</option><option value="2" selected>2x fast</option><option value="4">4x</option></select></div></div>
+<div class="options" id="optTime">
+<div class="option"><label for="estart">START</label><input id="estart" placeholder="0:10"></div>
+<div class="option"><label for="eend">END</label><input id="eend" placeholder="0:20"></div></div>
+<div id="optMerge" hidden><label class="flabel" for="eurl2">Dusri video ka link</label>
+<div class="url-box"><i data-lucide="video"></i><input id="eurl2" type="url" placeholder="Dusra video link">
+<button type="button" class="paste-btn" onclick="pasteUrl('eurl2')">Paste</button></div></div>
+<div id="optBg" hidden><label class="flabel" for="emusic">Music ka link</label>
+<div class="url-box"><i data-lucide="music"></i><input id="emusic" type="url" placeholder="Gaane ka link">
+<button type="button" class="paste-btn" onclick="pasteUrl('emusic')">Paste</button></div>
+<div class="options"><div class="option"><label for="evol">MUSIC KI AWAAZ</label>
+<select id="evol"><option value="0.15">Halki</option><option value="0.3" selected>Medium</option><option value="0.6">Tez</option></select></div></div></div>
+<button type="submit" class="primary-btn" id="editBtn">🎞️ Banao</button>
+</form>
+<div class="result" id="editResult" role="status" aria-live="polite"></div>
+</div>
+
+<div class="tool-panel" id="morePanel" role="tabpanel" aria-labelledby="tab-more" hidden>
+<h2>🧰 More Tools</h2>
+<p class="description">Thumbnail HD, speed test, history, app install.</p>
+<form id="thumbForm">
+<div class="url-box"><i data-lucide="image"></i>
+<input id="thurl" type="url" aria-label="Thumbnail ke liye video link" placeholder="Video link">
+<button type="button" class="paste-btn" onclick="pasteUrl('thurl')">Paste</button></div>
+<button type="submit" class="primary-btn" id="thumbBtn">🖼️ Thumbnail Download</button>
+</form>
+<button type="button" class="primary-btn" id="speedBtn" onclick="speedtest()">🚀 Internet Speed Test</button>
+<button type="button" class="primary-btn" id="installBtn" hidden onclick="installApp()">📱 App Install Karo</button>
+<div class="result" id="moreResult" role="status" aria-live="polite"></div>
+<label class="flabel" id="historyLabel">🕘 History (is phone par save)</label>
+<div class="hist" id="history"></div>
+<button type="button" class="primary-btn" onclick="clearHistory()" style="background:#555">History Saaf Karo</button>
+</div>
 </section>
 
-<section class="card" role="tabpanel" aria-labelledby="t5" id="p5" hidden>
-<label for="thurl">Thumbnail HD — video link</label><input id="thurl" placeholder="Video link">
-<button type="button" class="go" id="b5" onclick="thumb()">🖼️ Thumbnail Download</button>
-<button type="button" class="go" id="b5b" onclick="speedtest()">🚀 Internet Speed Test</button>
-<button type="button" class="go" id="installBtn" hidden onclick="installApp()">📱 App Install Karo</button>
-<label id="historyLabel">🕘 History (is phone par save)</label><div class="hist" id="history"></div>
-<button type="button" class="go" onclick="clearHistory()" style="background:#888">History Saaf Karo</button>
+<div class="trust">
+<span><i data-lucide="shield-check"></i> Secure connection</span>
+<span><i data-lucide="smartphone"></i> Mobile friendly</span>
+<span><i data-lucide="zap"></i> Simple experience</span>
+<span><i data-lucide="globe"></i> Browser based</span>
+</div>
+
+<section class="section" id="features">
+<div class="section-heading"><h2>Everything in one place.</h2><p>Simple tools. Clean experience. Less hassle.</p></div>
+<div class="feature-grid" id="featureGrid"></div>
 </section>
 
-<div id="out"></div>
+<section class="section" id="more-tools">
+<div class="section-heading"><h2>All Tools Directory</h2><p>Search karo — jo tool abhi nahi bana, woh saaf “Coming Soon” dikhega, nakli nahi.</p></div>
+<div class="search-box"><div class="url-box"><i data-lucide="search"></i>
+<input id="toolSearch" type="search" aria-label="Tool search" placeholder="Tool dhoondho… jaise pdf, image, qr" oninput="renderDirectory()"></div></div>
+<div id="directory"></div>
+</section>
+
+<section class="how" id="how">
+<div class="section-heading"><h2>How it works</h2><p>Three simple steps to get started.</p></div>
+<div class="steps">
+<div class="step"><div class="step-number">01</div><h3>Copy your link</h3><p>Copy a supported video URL or the long web address you want to shorten.</p></div>
+<div class="step"><div class="step-number">02</div><h3>Paste and process</h3><p>Select your tool and submit the URL for processing.</p></div>
+<div class="step"><div class="step-number">03</div><h3>Get your result</h3><p>Download authorized content or copy your new shortened link.</p></div>
+</div>
+</section>
 </main>
-<footer>Kaam Ke Tools — muft, koi login nahi · <a href="/brief">Brief</a> · <a href="/about">About</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/contact">Contact</a></footer>
+
+<footer>
+<a href="#" class="logo"><div class="logo-icon"><i data-lucide="zap"></i></div>
+<div class="logo-name">Kaam Ke <span>Tools</span><small>काम के टूल्स</small></div></a>
+<div class="footer-links">
+<a href="/about">About</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="/brief">Brief</a>
+</div>
+<p>© 2026 Kaam Ke Tools. All rights reserved.</p>
+</footer>
+
 <script>
-let API="https://clipkaro-api.onrender.com";
+lucide.createIcons();
+const $=id=>document.getElementById(id);
 const SERVERS=["https://clipkaro-api.onrender.com","https://clipkaro-api-2.onrender.com","https://clipkaro-api-3.onrender.com"];
-/* Sabse tez healthy server chuno (failover) */
+let API=SERVERS[0];
 (async()=>{try{
   const checks=SERVERS.map(async u=>{const t0=performance.now();
     const r=await fetch(u+"/ping",{signal:AbortSignal.timeout(6000)});
     if(!r.ok)throw 0;return{u,ms:performance.now()-t0}});
-  const ok=await Promise.allSettled(checks);
-  const good=ok.filter(x=>x.status=="fulfilled").map(x=>x.value).sort((a,b)=>a.ms-b.ms);
+  const good=(await Promise.allSettled(checks)).filter(x=>x.status=="fulfilled").map(x=>x.value).sort((a,b)=>a.ms-b.ms);
   if(good.length)API=good[0].u;
 }catch(e){}})();
-const $=id=>document.getElementById(id);
+
+/* ===== Tool Registry: naya tool yahan ek entry se judta hai ===== */
+const TOOL_REGISTRY=[
+ {id:'download',name:'Video Downloader',desc:'Process supported video links with available quality and format options.',cat:'Video',icon:'video',route:'#tools',tab:'download',keywords:'video download mp4 youtube instagram',status:'active',endpoint:'/download'},
+ {id:'shorts',name:'Shorts Banao',desc:'YouTube link se 1080×1920 Shorts, 3 minute max, time-frame trim.',cat:'Video',icon:'scissors',route:'#tools',tab:'shorts',keywords:'shorts youtube clip trim vertical',status:'active',endpoint:'/shorts'},
+ {id:'mp3',name:'Video to MP3',desc:'Video se sirf audio MP3, bitrate chun kar.',cat:'Video',icon:'music',route:'#tools',tab:'download',keywords:'mp3 audio gaana',status:'active',endpoint:'/download'},
+ {id:'compress',name:'Video Compressor',desc:'Badi video file chhoti karo.',cat:'Video',icon:'file-archive',route:'#tools',tab:'edit',keywords:'compress chhoti file size',status:'active',endpoint:'/edit'},
+ {id:'edit',name:'Video Edit (Speed/Reverse/GIF/Merge)',desc:'Speed, ulta video, GIF, merge, background music.',cat:'Video',icon:'wand-2',route:'#tools',tab:'edit',keywords:'speed reverse gif merge music edit',status:'active',endpoint:'/edit'},
+ {id:'thumbnail',name:'Thumbnail HD',desc:'Video ki cover photo badi quality mein.',cat:'Video',icon:'image',route:'#tools',tab:'more',keywords:'thumbnail cover photo hd',status:'active',endpoint:'/thumbnail'},
+ {id:'shortener',name:'Smart Link Shortener',desc:'Convert lengthy URLs into short, convenient links for sharing.',cat:'Link',icon:'link',route:'#tools',tab:'short',keywords:'short link chhota url',status:'active',endpoint:'/shorten'},
+ {id:'linkcheck',name:'Link Checker',desc:'Chhote/ad link ka asli destination aur poora rasta.',cat:'Link',icon:'shield-check',route:'#tools',tab:'check',keywords:'unshorten ad link check asli',status:'active',endpoint:'/unshorten'},
+ {id:'speedtest',name:'Internet Speed Test',desc:'Download speed aur ping napo.',cat:'Utility',icon:'gauge',route:'#tools',tab:'more',keywords:'speed test internet ping',status:'active',endpoint:'/speeddata'},
+ {id:'pdf-merge',name:'PDF Merge',desc:'Merge PDF documents.',cat:'PDF',icon:'file-text',route:'#more-tools',keywords:'pdf merge jodo',status:'soon'},
+ {id:'pdf-split',name:'PDF Split',desc:'Split PDF documents.',cat:'PDF',icon:'file-text',route:'#more-tools',keywords:'pdf split kaato',status:'soon'},
+ {id:'pdf-compress',name:'PDF Compress',desc:'Compress PDF documents.',cat:'PDF',icon:'file-text',route:'#more-tools',keywords:'pdf compress',status:'soon'},
+ {id:'pdf-jpg',name:'PDF to JPG',desc:'PDF pages ko JPG banao.',cat:'PDF',icon:'file-image',route:'#more-tools',keywords:'pdf jpg image',status:'soon'},
+ {id:'jpg-pdf',name:'JPG to PDF',desc:'Photo se PDF banao.',cat:'PDF',icon:'file-image',route:'#more-tools',keywords:'jpg pdf photo',status:'soon'},
+ {id:'pdf-word',name:'PDF to Word',desc:'PDF ko Word document banao.',cat:'PDF',icon:'file-text',route:'#more-tools',keywords:'pdf word doc',status:'soon'},
+ {id:'img-compress',name:'Image Compressor',desc:'Reduce image file sizes with ease.',cat:'Image',icon:'image',route:'#more-tools',keywords:'image compress photo chhoti',status:'soon'},
+ {id:'img-resize',name:'Image Resizer',desc:'Photo ka size badlo.',cat:'Image',icon:'scaling',route:'#more-tools',keywords:'image resize size',status:'soon'},
+ {id:'img-crop',name:'Image Cropper',desc:'Photo crop karo.',cat:'Image',icon:'crop',route:'#more-tools',keywords:'image crop kaato',status:'soon'},
+ {id:'jpg-png',name:'JPG to PNG',desc:'JPG ko PNG banao.',cat:'Image',icon:'image',route:'#more-tools',keywords:'jpg png convert',status:'soon'},
+ {id:'png-jpg',name:'PNG to JPG',desc:'PNG ko JPG banao.',cat:'Image',icon:'image',route:'#more-tools',keywords:'png jpg convert',status:'soon'},
+ {id:'webp',name:'WebP Converter',desc:'WebP format badlo.',cat:'Image',icon:'image',route:'#more-tools',keywords:'webp convert',status:'soon'},
+ {id:'qr-gen',name:'QR Code Generator',desc:'Create QR codes for links and information.',cat:'QR',icon:'qr-code',route:'#more-tools',keywords:'qr code banao',status:'soon'},
+ {id:'qr-scan',name:'QR Code Scanner',desc:'QR code scan karo.',cat:'QR',icon:'scan-line',route:'#more-tools',keywords:'qr scan',status:'soon'},
+ {id:'qr-wifi',name:'Wi-Fi QR Generator',desc:'Wi-Fi ka QR banao.',cat:'QR',icon:'wifi',route:'#more-tools',keywords:'wifi qr',status:'soon'},
+ {id:'word-counter',name:'Word Counter',desc:'Shabd gino.',cat:'Utility',icon:'type',route:'#more-tools',keywords:'word counter shabd',status:'soon'},
+ {id:'char-counter',name:'Character Counter',desc:'Akshar gino.',cat:'Utility',icon:'type',route:'#more-tools',keywords:'character counter',status:'soon'},
+ {id:'case-converter',name:'Case Converter',desc:'UPPER / lower / Title case badlo.',cat:'Utility',icon:'case-sensitive',route:'#more-tools',keywords:'case upper lower',status:'soon'},
+ {id:'age-calc',name:'Age Calculator',desc:'Umar nikalo.',cat:'Utility',icon:'cake',route:'#more-tools',keywords:'age umar calculator',status:'soon'},
+ {id:'unit-converter',name:'Unit Converter',desc:'Unit badlo (kg, km, °C…).',cat:'Utility',icon:'ruler',route:'#more-tools',keywords:'unit convert kg km',status:'soon'},
+ {id:'percent-calc',name:'Percentage Calculator',desc:'Percent nikalo.',cat:'Utility',icon:'percent',route:'#more-tools',keywords:'percentage percent',status:'soon'}
+];
+function toolCard(t){
+  const b=document.createElement('button');b.type='button';b.className='feature';
+  const badge=document.createElement('span');badge.className='badge'+(t.status=='soon'?' soon':'');
+  badge.textContent=t.status=='soon'?'Coming Soon':t.cat;
+  const ic=document.createElement('div');ic.className='feature-icon';
+  const i=document.createElement('i');i.setAttribute('data-lucide',t.icon);ic.appendChild(i);
+  const h=document.createElement('h3');h.textContent=t.name;
+  const p=document.createElement('p');p.textContent=t.desc;
+  b.append(badge,ic,h,p);
+  if(t.status=='active'&&t.tab)b.onclick=()=>{switchTool(t.tab);$('tools').scrollIntoView({behavior:'smooth'})};
+  else b.onclick=()=>alert(t.name+' abhi ban raha hai (Coming Soon) — nakli button nahi hai.');
+  return b;
+}
+function renderFeatures(){
+  const g=$('featureGrid');g.replaceChildren();
+  TOOL_REGISTRY.filter(t=>t.status=='active').slice(0,6).forEach(t=>g.appendChild(toolCard(t)));
+  lucide.createIcons();
+}
+function renderDirectory(){
+  const q=($('toolSearch').value||'').toLowerCase().trim();
+  const wrap=$('directory');wrap.replaceChildren();
+  const cats=[...new Set(TOOL_REGISTRY.map(t=>t.cat))];
+  let any=false;
+  cats.forEach(cat=>{
+    const items=TOOL_REGISTRY.filter(t=>t.cat==cat&&(!q||(t.name+' '+t.desc+' '+t.keywords+' '+cat).toLowerCase().includes(q)));
+    if(!items.length)return;any=true;
+    const h=document.createElement('h3');h.textContent=cat;h.style.cssText='margin:26px 0 14px;font-size:16px';
+    const grid=document.createElement('div');grid.className='feature-grid';
+    items.forEach(t=>grid.appendChild(toolCard(t)));
+    wrap.append(h,grid);
+  });
+  if(!any){const p=document.createElement('p');p.textContent='Koi tool nahi mila — dusra shabd try karo.';p.style.color='var(--muted)';wrap.appendChild(p)}
+  lucide.createIcons();
+}
+
+/* ===== Tabs + keyboard (Arrow/Home/End) ===== */
+const TABS=['download','short','shorts','check','edit','more'];
+function switchTool(tool,focus){
+  TABS.forEach(t=>{
+    const on=t==tool;
+    $('tab-'+t).classList.toggle('active',on);
+    $('tab-'+t).setAttribute('aria-selected',on?'true':'false');
+    $('tab-'+t).tabIndex=on?0:-1;
+    $(t=='short'?'shortPanel':t+'Panel').hidden=!on;
+  });
+  if(focus)$('tab-'+tool).focus();
+}
+$('tablist').addEventListener('keydown',e=>{
+  const cur=TABS.findIndex(t=>$('tab-'+t).getAttribute('aria-selected')=='true');
+  let n=null;
+  if(e.key=='ArrowRight')n=(cur+1)%TABS.length;
+  else if(e.key=='ArrowLeft')n=(cur-1+TABS.length)%TABS.length;
+  else if(e.key=='Home')n=0;
+  else if(e.key=='End')n=TABS.length-1;
+  if(n!==null){e.preventDefault();switchTool(TABS[n],true)}
+});
+
+/* ===== Validation / safe URL policy ===== */
+function validUrl(value){
+  try{const u=new URL(value);return['https:','http:'].includes(u.protocol)}catch{return false}
+}
+function trustedFileUrl(u){
+  /* Download file sirf apne server ke /file/ raste se hi clickable hogi */
+  return SERVERS.some(s=>u.startsWith(s+'/file/'));
+}
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function tab(n){[1,2,3,4,5].forEach(i=>{$('t'+i).classList.toggle('on',n==i);$('t'+i).setAttribute('aria-selected',n==i?'true':'false');$('p'+i).hidden=n!=i})}
-function busy(b,on,txt){b.disabled=on;if(on)b.dataset.old=b.textContent;b.textContent=on?'⏳ Ban raha hai… pehli baar 1 minute lag sakta hai':(txt||b.dataset.old)}
+
+/* ===== Clipboard with fallback ===== */
+async function pasteUrl(id){
+  try{const v=await navigator.clipboard.readText();$(id).value=v;$(id).dispatchEvent(new Event('input'))}
+  catch{const v=prompt('Clipboard band hai — link yahan paste karo:');if(v){$(id).value=v;$(id).dispatchEvent(new Event('input'))}}
+}
+async function copyText(text,btn){
+  try{await navigator.clipboard.writeText(text);if(btn)btn.textContent='✅ Copied!'}
+  catch{
+    const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);
+    ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}
+    ta.remove();
+    if(btn)btn.textContent=ok?'✅ Copied!':'Copy nahi hua — link dabaa kar rakho';
+    if(!ok)prompt('Link copy karo:',text);
+  }
+}
+
+/* ===== API: timeout, response.ok, invalid JSON, failover, duplicate guard ===== */
 let _inflight=false;
-async function post(path,body){
+async function postJson(path,body,timeoutMs){
   if(_inflight)throw new Error('Ek kaam pehle se chal raha hai — use khatam hone do.');
   _inflight=true;
   try{
@@ -146,9 +432,11 @@ async function post(path,body){
     for(const base of order){
       try{
         const r=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify(body),signal:AbortSignal.timeout(600000)});
-        let d;try{d=await r.json()}catch(e){throw new Error('Server se galat jawab aaya (invalid JSON) — dobara try karo')}
-        if(!r.ok){lastErr=new Error(d.detail||('Server error '+r.status));if(r.status>=500||r.status==404)continue;throw lastErr}
+          body:JSON.stringify(body),signal:AbortSignal.timeout(timeoutMs||600000)});
+        const text=await r.text();
+        let d;try{d=text?JSON.parse(text):{}}catch(e){throw new Error('Server se galat jawab aaya — dobara try karo')}
+        if(!r.ok){lastErr=new Error(d.detail||d.message||('Server error '+r.status));
+          if(r.status>=500||r.status==404)continue;throw lastErr}
         API=base;d._api=base;return d;
       }catch(e){
         if(e.name==='TimeoutError'||e.name==='AbortError'){lastErr=new Error('Bahut time lag gaya (timeout) — chhoti video ya dobara try karo');continue}
@@ -158,46 +446,63 @@ async function post(path,body){
     throw lastErr||new Error('Server nahi mila, thodi der baad try karo');
   }finally{_inflight=false}
 }
-function saveHist(link,tool){try{let h=JSON.parse(localStorage.getItem('ck_hist')||'[]');h.unshift({link,tool,t:Date.now()});h=h.slice(0,30);localStorage.setItem('ck_hist',JSON.stringify(h));renderHist()}catch(e){}}
-function renderHist(){try{let h=JSON.parse(localStorage.getItem('ck_hist')||'[]');$('history').innerHTML=h.length?h.map(x=>'<div>'+esc(x.tool)+' · '+esc(x.link)+'</div>').join(''):'<div>Abhi khali hai.</div>'}catch(e){}}
-function clearHistory(){localStorage.removeItem('ck_hist');renderHist()}
-function show(d,link,tool){
-  if(link)saveHist(link,tool||'Tool');
-  let html=(d.files||[]).map(f=>{
-    const url=(d._api||API)+f.url, isImg=/\.(jpg|jpeg|png|gif|webp)$/i.test(f.name), isMp3=f.name.endsWith('.mp3');
-    return '<div class="clip"><b>'+esc(f.name)+'</b> · '+f.size_mb+' MB<br>'
-    +(isImg?'<img class="thumb" src="'+url+'">':isMp3?'':'<video controls preload="metadata" src="'+url+'"></video>')
-    +'<br><a class="btn" href="'+url+'" download>⬇️ Download ('+f.size_mb+' MB)</a>'
-    +'<a class="btn share" target="_blank" href="https://wa.me/?text='+encodeURIComponent(url)+'">WhatsApp</a>'
-    +'<a class="btn tg" target="_blank" href="https://t.me/share/url?url='+encodeURIComponent(url)+'">Telegram</a></div>'}).join('');
-  if(d.errors&&d.errors.length)html+='<div class="clip">⚠️ Kuch link fail hue:<br>'+d.errors.map(e=>esc(e.url)+' — '+esc(e.error)).join('<br>')+'</div>';
-  $('out').innerHTML=(html?'<div class="clip">✅ Ho gaya!</div>'+html:'Koi file nahi bani.');
-  $('out').scrollIntoView({behavior:'smooth'});
+function busy(btn,on,label){
+  btn.disabled=on;btn.setAttribute('aria-busy',on?'true':'false');
+  if(on){btn.dataset.old=btn.innerHTML;btn.textContent='⏳ '+(label||'Processing… pehli baar 1 minute lag sakta hai')}
+  else if(btn.dataset.old){btn.innerHTML=btn.dataset.old;lucide.createIcons()}
 }
-function err(e){$('out').innerHTML='<div class="clip">❌ '+esc(e.message)+'</div>'}
+function showResult(id,html,error){
+  const box=$(id);box.className='result show'+(error?' error':'');box.innerHTML=html;
+  box.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function loading(id){showResult(id,'⏳ Ban raha hai… thoda ruko.')}
+let _retry=null;
+function showError(id,e,retryFn){
+  _retry=retryFn||null;
+  showResult(id,'❌ '+esc(e.message)+(_retry?' <button type="button" class="copy-btn" onclick="_retry&&_retry()">🔁 Dobara try karo</button>':''),true);
+}
+function saveHist(link,tool){try{let h=JSON.parse(localStorage.getItem('ck_hist')||'[]');h.unshift({link,tool,t:Date.now()});h=h.slice(0,30);localStorage.setItem('ck_hist',JSON.stringify(h));renderHist()}catch(e){}}
+function renderHist(){try{let h=JSON.parse(localStorage.getItem('ck_hist')||'[]');
+  $('history').innerHTML=h.length?h.map(x=>'<div>'+esc(x.tool)+' · '+esc(x.link)+'</div>').join(''):'<div>Abhi khali hai.</div>'}catch(e){}}
+function clearHistory(){localStorage.removeItem('ck_hist');renderHist()}
+function showFiles(id,d,link,tool){
+  if(link)saveHist(link,tool||'Tool');
+  const files=(d.files||[]).filter(f=>f&&typeof f.name=='string'&&typeof f.url=='string');
+  let html=files.map(f=>{
+    const url=(d._api||API)+f.url;
+    if(!trustedFileUrl(url))return '<div class="clip">⚠️ '+esc(f.name)+' — suraksha ke kaaran link roka gaya.</div>';
+    const isImg=/\.(jpg|jpeg|png|gif|webp)$/i.test(f.name),isMp3=f.name.endsWith('.mp3');
+    return '<div class="clip"><b>'+esc(f.name)+'</b> · '+esc(f.size_mb)+' MB<br>'
+    +(isImg?'<img class="thumb" alt="" src="'+esc(url)+'">':isMp3?'':'<video controls preload="metadata" src="'+esc(url)+'"></video>')
+    +'<br><a class="btn" href="'+esc(url)+'" download>⬇️ Download ('+esc(f.size_mb)+' MB)</a>'
+    +'<a class="btn share" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(url)+'">WhatsApp</a>'
+    +'<a class="btn tg" target="_blank" rel="noopener noreferrer" href="https://t.me/share/url?url='+encodeURIComponent(url)+'">Telegram</a></div>'}).join('');
+  if(d.errors&&d.errors.length)html+='<div class="clip">⚠️ Kuch link fail hue:<br>'+d.errors.map(e=>esc(e.url)+' — '+esc(e.error)).join('<br>')+'</div>';
+  showResult(id,html?'✅ Ho gaya!'+html:'Koi file nahi bani — dusra link try karo.',!html);
+}
 
-/* ---- Contextual: link paste -> sirf relevant options ---- */
+/* ===== Contextual options (link paste ke baad hi) ===== */
 const SHORT_HOSTS=['bit.ly','tinyurl.com','t.co','goo.gl','ow.ly','is.gd','buff.ly','cutt.ly','rebrand.ly','rb.gy','tiny.cc','lnkd.in','fb.watch','amzn.to','linkvertise.com','adf.ly','ouo.io','exe.io','gplinks.co','shrinkearn.com','droplink.co','shorte.st','work.ink','ay.link'];
 function detect(){
-  const link=$('mainLink').value.trim(), ctx=$('ctx');
+  const link=$('mainLink').value.trim(),ctx=$('ctx');
   if(!link){ctx.innerHTML='';return}
   let host='';try{host=new URL(link.startsWith('http')?link:'https://'+link).hostname.replace(/^www\./,'')}catch(e){}
   const L=link.toLowerCase();
-  const isYT=/youtube\.com|youtu\.be/.test(host), isPlaylist=/[?&]list=/.test(L)||/playlist/.test(L);
+  const isYT=/youtube\.com|youtu\.be/.test(host),isPlaylist=/[?&]list=/.test(L);
   const isShort=SHORT_HOSTS.some(h=>host===h||host.endsWith('.'+h));
-  const isSocial=/instagram\.com|tiktok\.com|twitter\.com|x\.com|facebook\.com|fb\.watch|snapchat\.com|pinterest\.|reddit\.com|twitch\.tv|vimeo\.com|dailymotion\.com|pornhub\.com/.test(host);
-  const isAudio=/soundcloud\.com|spotify\.com|\.(mp3|wav|m4a|ogg)(\?|$)/.test(L+host);
-  let type,opts=[];
+  const isSocial=/instagram\.com|tiktok\.com|twitter\.com|x\.com|facebook\.com|snapchat\.com|pinterest\.|reddit\.com|twitch\.tv|vimeo\.com|dailymotion\.com|pornhub\.com/.test(host);
+  const isAudio=/soundcloud\.com|spotify\.com/.test(host)||/\.(mp3|wav|m4a|ogg)(\?|$)/.test(L);
   const O={
-    shorts:['🎬 Shorts Banao',()=>{tab(1);$('surl').value=link}],
-    dl:['⬇️ Video Download',()=>{tab(2);$('durl').value=link;$('dtype').value='video';dtypeOpts()}],
-    mp3:['🎵 MP3 Download',()=>{tab(2);$('durl').value=link;$('dtype').value='audio';dtypeOpts()}],
-    playlist:['📃 Playlist Download (10)',()=>{tab(2);$('durl').value=link;$('dplaylist').checked=true}],
-    thumb:['🖼️ Thumbnail HD',()=>{tab(5);$('thurl').value=link}],
-    edit:['🎞️ Edit (speed/reverse/GIF/compress)',()=>{tab(4);$('eurl').value=link}],
-    check:['🔗 Asli Link Check',()=>{tab(3);$('uurl').value=link}],
-    shorten:['✂️ Chhota Link Banao',()=>{tab(3);$('shurl').value=link}],
+    shorts:['🎬 Shorts Banao',()=>{switchTool('shorts');$('surl').value=link}],
+    dl:['⬇️ Video Download',()=>{switchTool('download');$('videoUrl').value=link;$('format').value='mp4';formatOpts()}],
+    mp3:['🎵 MP3 Download',()=>{switchTool('download');$('videoUrl').value=link;$('format').value='mp3';formatOpts()}],
+    playlist:['📃 Playlist Download (10)',()=>{switchTool('download');$('videoUrl').value=link;$('dplaylist').checked=true}],
+    thumb:['🖼️ Thumbnail HD',()=>{switchTool('more');$('thurl').value=link}],
+    edit:['🎞️ Edit (speed/reverse/GIF/compress)',()=>{switchTool('edit');$('eurl').value=link}],
+    check:['🔗 Asli Link Check',()=>{switchTool('check');$('uurl').value=link}],
+    shorten:['✂️ Chhota Link Banao',()=>{switchTool('short');$('longUrl').value=link}]
   };
+  let type,opts;
   if(isShort){type='🔗 Ye chhota / ad wala link lagta hai';opts=['check','shorten']}
   else if(isYT&&isPlaylist){type='📃 Ye YouTube playlist hai';opts=['playlist','dl','mp3','shorts','thumb']}
   else if(isYT){type='▶️ Ye YouTube video hai';opts=['shorts','dl','mp3','thumb','edit','shorten']}
@@ -208,65 +513,138 @@ function detect(){
     +opts.map((k,i)=>'<button type="button" onclick="pick('+i+')">'+O[k][0]+'</button>').join('')+'</div></div>';
   window._picks=opts.map(k=>O[k][1]);
 }
-function pick(i){window._picks[i]();window.scrollTo({top:document.querySelector('.tabs').offsetTop-10,behavior:'smooth'})}
+function pick(i){window._picks[i]();$('tools').scrollIntoView({behavior:'smooth'})}
 
-/* ---- Tools ---- */
-async function shorts(){const u=$('surl').value.trim();if(!u)return alert('Pehle link daalo');busy($('b1'),1);$('out').innerHTML='';
- try{show(await post('/shorts',{url:u,start:$('start').value.trim()||null,end:$('end').value.trim()||null,part:+$('part').value,quality:+$('squality').value}),u,'Shorts')}catch(e){err(e)}busy($('b1'),0)}
-async function download(){const u=$('durl').value.trim();if(!u)return alert('Pehle link daalo');busy($('b2'),1);$('out').innerHTML='';
- try{show(await post('/download',{url:u,type:$('dtype').value,quality:+$('dquality').value,bitrate:+$('dbitrate').value,playlist:$('dplaylist').checked}),u,'Download')}catch(e){err(e)}busy($('b2'),0)}
-async function batch(){const urls=$('batchUrls').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!urls.length)return alert('Link daalo, har line mein ek');busy($('b2b'),1);$('out').innerHTML='';
- try{show(await post('/batch',{urls,type:$('dtype').value,quality:+$('dquality').value,bitrate:+$('dbitrate').value}),urls[0],'Batch ('+urls.length+')')}catch(e){err(e)}busy($('b2b'),0)}
-async function unshorten(){const u=$('uurl').value.trim();if(!u)return alert('Pehle link daalo');busy($('b3'),1);$('out').innerHTML='';
- try{const d=await post('/unshorten',{url:u});saveHist(u,'Link Check');
- const mark={ad:'📢 AD / fake redirect',shortener:'🔗 short link',site:'🌐 site'};
- const hops=(d.hops||[]).map((h,i)=>'<div style="margin:6px 0">'+(i+1)+'. <b>'+(mark[h.kind]||h.kind)+'</b>'+(h.note?' — '+esc(h.note):'')+'<br>'+esc(h.url)+'</div>').join('⬇️');
- $('out').innerHTML='<div class="clip">'+(d.warnings&&d.warnings.length?'⚠️ '+d.warnings.map(esc).join('<br>⚠️ ')+'<br><br>':'✅ Link theek lagta hai.<br><br>')
- +(d.reached_final===false?'<b>Asli jagah tak nahi pahuncha</b> — rasta yahan ruka:<br>':'<b>✅ Asli jagah:</b><br>')
- +esc(d.final)+'<br><a class="btn share" target="_blank" href="https://wa.me/?text='+encodeURIComponent(d.final)+'">WhatsApp par bhejo</a>'
- +'<br><br><b>Poora rasta:</b>'+hops+'</div>'}catch(e){err(e)}busy($('b3'),0)}
-async function shorten(){const u=$('shurl').value.trim();if(!u)return alert('Pehle link daalo');busy($('b3b'),1);
- try{const d=await post('/shorten',{url:u});const short=API+'/s/'+d.code;saveHist(u,'Short link');
- $('out').innerHTML='<div class="clip"><b>✅ Tumhara chhota link:</b><br>'+esc(short)
- +'<br><button type="button" class="chips" style="margin-top:8px" onclick="navigator.clipboard.writeText(\''+short+'\');this.textContent=\'✅ Copy ho gaya\'">📋 Copy karo</button>'
- +'<a class="btn share" target="_blank" href="https://wa.me/?text='+encodeURIComponent(short)+'">WhatsApp</a>'
- +'<p class="note">Note: server restart par purane chhote link mit sakte hain.</p></div>'}catch(e){err(e)}busy($('b3b'),0)}
-function dtypeOpts(){const a=$('dtype').value=='audio';$('wrapQuality').hidden=a;$('wrapBitrate').hidden=!a;$('dplaylist').closest('label').hidden=a}
+/* ===== Format / quality contextual ===== */
+const MP4_OPTS=[['2160','4K'],['1080','1080p Full HD'],['720','720p HD'],['480','480p'],['360','360p']];
+const MP3_OPTS=[['320','320kbps'],['192','192kbps'],['128','128kbps']];
+function formatOpts(){
+  const mp3=$('format').value=='mp3';
+  $('qualityLabel').textContent=mp3?'AUDIO BITRATE':'VIDEO QUALITY';
+  $('quality').replaceChildren(...(mp3?MP3_OPTS:MP4_OPTS).map(([v,t])=>{
+    const o=document.createElement('option');o.value=v;o.textContent=t;
+    if(mp3&&v=='320')o.selected=true;if(!mp3&&v=='1080')o.selected=true;return o}));
+  $('dplaylist').closest('label').hidden=mp3;
+}
 function editOpts(){const a=$('eaction').value;$('optSpeed').hidden=a!='speed';$('optMerge').hidden=a!='merge';$('optBg').hidden=a!='bgmusic';$('optTime').hidden=(a=='merge'||a=='bgmusic')}
-async function edit(){const u=$('eurl').value.trim(),a=$('eaction').value;if(!u)return alert('Pehle video link daalo');busy($('b4'),1);$('out').innerHTML='';
- try{
-  if(a=='merge'){if(!$('eurl2').value.trim())throw new Error('Dusri video ka link bhi daalo');
-    show(await post('/merge',{url1:u,url2:$('eurl2').value.trim()}),u,'Merge')}
-  else if(a=='bgmusic'){if(!$('emusic').value.trim())throw new Error('Music ka link bhi daalo');
-    show(await post('/bgmusic',{url:u,music_url:$('emusic').value.trim(),volume:+$('evol').value}),u,'BG Music')}
-  else show(await post('/edit',{url:u,action:a,speed:+$('espeed').value,start:$('estart').value.trim()||null,end:$('eend').value.trim()||null}),u,'Edit '+a);
- }catch(e){err(e)}busy($('b4'),0)}
-async function thumb(){const u=$('thurl').value.trim();if(!u)return alert('Pehle video link daalo');busy($('b5'),1);$('out').innerHTML='';
- try{show(await post('/thumbnail',{url:u}),u,'Thumbnail')}catch(e){err(e)}busy($('b5'),0)}
-async function speedtest(){busy($('b5b'),1);$('out').innerHTML='<div class="clip">🚀 Speed nap raha hai…</div>';
- try{
-  let t0=performance.now();await fetch(API+'/ping');let ping=Math.round(performance.now()-t0);
-  t0=performance.now();const r=await fetch(API+'/speeddata?mb=5');const buf=await r.arrayBuffer();
-  const sec=(performance.now()-t0)/1000, mbps=(buf.byteLength*8/1e6/sec).toFixed(1);
-  $('out').innerHTML='<div class="clip"><b>🚀 Download speed: '+mbps+' Mbps</b><br>Ping: '+ping+' ms<br><span class="note">Server se napा gaya hai, asal speed jagah ke hisab se thodi alag ho sakti hai.</span></div>';
- }catch(e){err(e)}busy($('b5b'),0)}
 
-/* ---- Dark / language / PWA ---- */
+/* ===== Tools ===== */
+async function processVideo(){
+  const url=$('videoUrl').value.trim(),btn=$('downloadBtn');
+  if(!validUrl(url)){showResult('videoResult','Please enter a valid video URL.',true);return}
+  const mp3=$('format').value=='mp3';
+  busy(btn,true,'Processing...');loading('videoResult');
+  try{
+    const d=await postJson('/download',{url,type:mp3?'audio':'video',
+      quality:mp3?1080:+$('quality').value,bitrate:mp3?+$('quality').value:320,
+      playlist:$('dplaylist').checked});
+    showFiles('videoResult',d,url,mp3?'MP3':'Download');
+  }catch(e){showError('videoResult',e,processVideo)}finally{busy(btn,false)}
+}
+async function batch(){
+  const urls=$('batchUrls').value.split('\n').map(s=>s.trim()).filter(Boolean),btn=$('batchBtn');
+  if(!urls.length||!urls.every(validUrl)){showResult('videoResult','Har line mein ek sahi link daalo.',true);return}
+  const mp3=$('format').value=='mp3';
+  busy(btn,true);loading('videoResult');
+  try{showFiles('videoResult',await postJson('/batch',{urls,type:mp3?'audio':'video',
+    quality:mp3?1080:+$('quality').value,bitrate:mp3?+$('quality').value:320}),urls[0],'Batch ('+urls.length+')')}
+  catch(e){showError('videoResult',e,batch)}finally{busy(btn,false)}
+}
+async function shortenUrl(){
+  const url=$('longUrl').value.trim(),btn=$('shortBtn');
+  if(!validUrl(url)){showResult('shortResult','Please enter a valid URL.',true);return}
+  busy(btn,true,'Creating link...');loading('shortResult');
+  try{
+    const d=await postJson('/shorten',{url},30000);
+    const short=(d._api||API)+'/s/'+d.code;
+    if(!d.code||!validUrl(short))throw new Error('Server se galat short link aaya.');
+    saveHist(url,'Short link');
+    const box=$('shortResult');box.className='result show';box.replaceChildren();
+    const label=document.createElement('div');label.textContent='Your shortened link is ready:';
+    const row=document.createElement('div');row.className='result-row';
+    const a=document.createElement('a');a.href=short;a.textContent=short;a.target='_blank';a.rel='noopener noreferrer';
+    const copy=document.createElement('button');copy.type='button';copy.className='copy-btn';copy.textContent='Copy link';
+    copy.onclick=()=>copyText(short,copy);
+    const wa=document.createElement('a');wa.className='copy-btn';wa.textContent='WhatsApp';
+    wa.href='https://wa.me/?text='+encodeURIComponent(short);wa.target='_blank';wa.rel='noopener noreferrer';
+    row.append(a,copy,wa);box.append(label,row);
+  }catch(e){showError('shortResult',e,shortenUrl)}finally{busy(btn,false)}
+}
+async function makeShorts(){
+  const u=$('surl').value.trim(),btn=$('shortsBtn');
+  if(!validUrl(u)){showResult('shortsResult','Pehle sahi YouTube link daalo.',true);return}
+  busy(btn,true);loading('shortsResult');
+  try{showFiles('shortsResult',await postJson('/shorts',{url:u,start:$('start').value.trim()||null,
+    end:$('end').value.trim()||null,part:+$('part').value,quality:+$('squality').value}),u,'Shorts')}
+  catch(e){showError('shortsResult',e,makeShorts)}finally{busy(btn,false)}
+}
+async function unshorten(){
+  const u=$('uurl').value.trim(),btn=$('checkBtn');
+  if(!validUrl(u)){showResult('checkResult','Pehle sahi link daalo.',true);return}
+  busy(btn,true,'Link follow kar raha hai...');loading('checkResult');
+  try{
+    const d=await postJson('/unshorten',{url:u},120000);saveHist(u,'Link Check');
+    const mark={ad:'📢 AD / fake redirect',shortener:'🔗 short link',site:'🌐 site'};
+    const hops=(d.hops||[]).map((h,i)=>'<div style="margin:6px 0">'+(i+1)+'. <b>'+esc(mark[h.kind]||h.kind)+'</b>'
+      +(h.note?' — '+esc(h.note):'')+'<br>'+esc(h.url)+'</div>').join('⬇️');
+    const finalOk=validUrl(d.final||'');
+    showResult('checkResult',
+      (d.warnings&&d.warnings.length?'⚠️ '+d.warnings.map(esc).join('<br>⚠️ ')+'<br><br>':'✅ Link theek lagta hai.<br><br>')
+      +(d.reached_final===false?'<b>Asli jagah tak nahi pahuncha</b> — rasta yahan ruka:<br>':'<b>✅ Asli jagah:</b><br>')
+      +esc(d.final||'')
+      +(finalOk?'<br><a class="copy-btn" target="_blank" rel="noopener noreferrer" href="'+esc(d.final)+'">Kholo ↗</a> '
+        +'<a class="copy-btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(d.final)+'">WhatsApp</a>':'')
+      +'<br><br><b>Poora rasta:</b>'+hops);
+  }catch(e){showError('checkResult',e,unshorten)}finally{busy(btn,false)}
+}
+async function edit(){
+  const u=$('eurl').value.trim(),a=$('eaction').value,btn=$('editBtn');
+  if(!validUrl(u)){showResult('editResult','Pehle sahi video link daalo.',true);return}
+  busy(btn,true);loading('editResult');
+  try{
+    if(a=='merge'){if(!validUrl($('eurl2').value.trim()))throw new Error('Dusri video ka sahi link bhi daalo');
+      showFiles('editResult',await postJson('/merge',{url1:u,url2:$('eurl2').value.trim()}),u,'Merge')}
+    else if(a=='bgmusic'){if(!validUrl($('emusic').value.trim()))throw new Error('Music ka sahi link bhi daalo');
+      showFiles('editResult',await postJson('/bgmusic',{url:u,music_url:$('emusic').value.trim(),volume:+$('evol').value}),u,'BG Music')}
+    else showFiles('editResult',await postJson('/edit',{url:u,action:a,speed:+$('espeed').value,
+      start:$('estart').value.trim()||null,end:$('eend').value.trim()||null}),u,'Edit '+a);
+  }catch(e){showError('editResult',e,edit)}finally{busy(btn,false)}
+}
+async function thumb(){
+  const u=$('thurl').value.trim(),btn=$('thumbBtn');
+  if(!validUrl(u)){showResult('moreResult','Pehle sahi video link daalo.',true);return}
+  busy(btn,true);loading('moreResult');
+  try{showFiles('moreResult',await postJson('/thumbnail',{url:u},120000),u,'Thumbnail')}
+  catch(e){showError('moreResult',e,thumb)}finally{busy(btn,false)}
+}
+async function speedtest(){
+  const btn=$('speedBtn');busy(btn,true,'Speed nap raha hai…');loading('moreResult');
+  try{
+    let t0=performance.now();await fetch(API+'/ping');let ping=Math.round(performance.now()-t0);
+    t0=performance.now();const r=await fetch(API+'/speeddata?mb=5');const buf=await r.arrayBuffer();
+    const sec=(performance.now()-t0)/1000,mbps=(buf.byteLength*8/1e6/sec).toFixed(1);
+    showResult('moreResult','<b>🚀 Download speed: '+mbps+' Mbps</b><br>Ping: '+ping+' ms<br>Server se napa gaya hai, asal speed jagah ke hisab se thodi alag ho sakti hai.');
+  }catch(e){showError('moreResult',e,speedtest)}finally{busy(btn,false)}
+}
+
+/* Forms: Enter = submit, page reload nahi */
+[['downloadForm',processVideo],['shortForm',shortenUrl],['shortsForm',makeShorts],
+ ['checkForm',unshorten],['editForm',edit],['thumbForm',thumb]].forEach(([id,fn])=>{
+  $(id).addEventListener('submit',e=>{e.preventDefault();fn()});
+});
+$('mainLink').addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();detect()}});
+
+/* Dark / language / PWA */
 function toggleDark(){document.body.classList.toggle('light');localStorage.setItem('ck_dark',document.body.classList.contains('light')?'1':'')}
 if(localStorage.getItem('ck_dark'))document.body.classList.add('light');
 let lang=localStorage.getItem('ck_lang')||'hi';
 function applyLang(){document.querySelectorAll('[data-hi]').forEach(el=>el.textContent=el.dataset[lang]);$('langBtn').textContent=lang=='hi'?'EN':'हिंदी'}
 function toggleLang(){lang=lang=='hi'?'en':'hi';localStorage.setItem('ck_lang',lang);applyLang()}
-applyLang();renderHist();editOpts();dtypeOpts();
 let deferredPrompt;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('installBtn').hidden=false});
 function installApp(){if(deferredPrompt)deferredPrompt.prompt()}
-/* Enter key: page reload nahi, usi tool ka button chalega */
-const ENTER_MAP={mainLink:null,surl:'b1',start:'b1',end:'b1',durl:'b2',uurl:'b3',shurl:'b3b',eurl:'b4',eurl2:'b4',emusic:'b4',thurl:'b5'};
-document.addEventListener('keydown',e=>{
-  if(e.key!=='Enter')return;
-  const id=e.target&&e.target.id;
-  if(id==='batchUrls')return; /* multi-line: Enter = nayi line */
-  if(id in ENTER_MAP){e.preventDefault();const b=ENTER_MAP[id];if(b&&!$(b).disabled)$(b).click()}
-});
+
+formatOpts();editOpts();applyLang();renderHist();renderFeatures();renderDirectory();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
-</script></body></html>
+</script>
+</body>
+</html>
