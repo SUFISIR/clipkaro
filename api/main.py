@@ -352,11 +352,11 @@ def _proxy_range(url, a, b, dest_fh):
     sep = "&" if "?" in url else "?"
     r = subprocess.run(["curl", "-sS", "--fail", "--proxy", "socks5h://127.0.0.1:1080",
                         "--max-time", "300", "-A", "Mozilla/5.0",
-                        "-r", f"{a}-{b}", f"{url}{sep}range={a}-{b}"],
+                        "-w", "%{stderr}HTTP:%{http_code} SIZE:%{size_download}\n", "-r", f"{a}-{b}", f"{url}{sep}range={a}-{b}"],
                        stdout=dest_fh, stderr=subprocess.PIPE, timeout=320)
     dest_fh.flush()
     if r.returncode == 0 and os.fstat(dest_fh.fileno()).st_size == 0:
-        raise OSError(f"range empty {a}-{b}")
+        raise OSError(f"range empty {a}-{b} " + r.stderr.decode("utf-8", "ignore")[:120])
     if r.returncode:
         raise OSError(f"range curl {r.returncode}: {r.stderr.decode('utf-8','ignore')[:120]}")
 
@@ -509,7 +509,7 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section11-range-param", "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section12-range-debug", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"])}
     return _health_cache
 
