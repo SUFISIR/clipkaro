@@ -272,7 +272,7 @@ def run(cmd, timeout=600):
         last = err[-1][:300] if err else ""
         print("CMD FAIL:", cmd[0], last, flush=True)
         if "Sign in to confirm" in last or "not a bot" in last:
-            raise HTTPException(502, "YouTube ne server ko bot samajh kar roka — thodi der baad phir try karo, ya chat mein link bhejo.")
+            raise HTTPException(502, f"YouTube ne server ko bot samajh kar roka — thodi der baad phir try karo, ya chat mein link bhejo. [{last[:160]}]")
         if "Private video" in last or "login" in last.lower():
             raise HTTPException(400, "Ye private/login wali video hai — nahi chalegi.")
         raise HTTPException(400, f"Video nahi mili — link check karo. ({last})" if last else "Video nahi mili — link check karo.")
@@ -511,7 +511,7 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section16-potoken", "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section17-potoken-debug", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"])}
     return _health_cache
 
@@ -1065,6 +1065,7 @@ def speeddata(mb: int = 5):
 @_heavy
 def info(req: UrlReq):
     url = clean_url(guard_url(req.url))
+    last_err = ""
     for args in (YT_ARGS, YT_FALLBACK):
         try:
             r = run(["yt-dlp", "-J", "--flat-playlist", "--playlist-end", "5"] + args + [url], timeout=90)
@@ -1072,9 +1073,10 @@ def info(req: UrlReq):
             return {"title": j.get("title"), "duration": j.get("duration"),
                     "thumbnail": j.get("thumbnail"), "extractor": j.get("extractor_key"),
                     "is_playlist": bool(j.get("entries")), "count": len(j.get("entries") or [])}
-        except HTTPException:
+        except HTTPException as e:
             if "youtube" not in url and "youtu.be" not in url: raise
-    raise HTTPException(400, "Is link ki jaankari nahi mili.")
+            last_err = e.detail
+    raise HTTPException(400, f"Is link ki jaankari nahi mili. [{last_err}]")
 
 
 
