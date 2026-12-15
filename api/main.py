@@ -57,7 +57,7 @@ def run(cmd, timeout=600):
 
 def ytdlp(url, d, extra, playlist=False):
     url = clean_url(url)
-    base = ["yt-dlp", "-N", "4", "--http-chunk-size", "10M", "--retries", "10",
+    base = ["yt-dlp", "-N", "8", "--http-chunk-size", "10M", "--retries", "10",
             "--fragment-retries", "10"] + ([] if playlist else ["--no-playlist"]) + extra
     try:
         return run(base + YT_ARGS + [url])

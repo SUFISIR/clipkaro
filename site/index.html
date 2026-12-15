@@ -116,19 +116,38 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:20px}footer a
 </main>
 <footer>ClipKaro — muft, koi login nahi · <a href="/brief">Website ki poori brief</a></footer>
 <script>
-const API="https://clipkaro-api.onrender.com";
+let API="https://clipkaro-api.onrender.com";
+const SERVERS=["https://clipkaro-api.onrender.com","https://clipkaro-api-2.onrender.com","https://clipkaro-api-3.onrender.com"];
+/* Sabse tez healthy server chuno (failover) */
+(async()=>{try{
+  const checks=SERVERS.map(async u=>{const t0=performance.now();
+    const r=await fetch(u+"/ping",{signal:AbortSignal.timeout(6000)});
+    if(!r.ok)throw 0;return{u,ms:performance.now()-t0}});
+  const ok=await Promise.allSettled(checks);
+  const good=ok.filter(x=>x.status=="fulfilled").map(x=>x.value).sort((a,b)=>a.ms-b.ms);
+  if(good.length)API=good[0].u;
+}catch(e){}})();
 const $=id=>document.getElementById(id);
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function tab(n){[1,2,3,4,5].forEach(i=>{$('t'+i).classList.toggle('on',n==i);$('p'+i).hidden=n!=i})}
 function busy(b,on,txt){b.disabled=on;if(on)b.dataset.old=b.textContent;b.textContent=on?'⏳ Ban raha hai… pehli baar 1 minute lag sakta hai':(txt||b.dataset.old)}
-async function post(path,body){const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||'Kuch galat ho gaya, dobara try karo');return d}
+async function post(path,body){
+  const order=[API,...SERVERS.filter(u=>u!=API)];let lastErr;
+  for(const base of order){
+    try{const r=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok){lastErr=new Error(d.detail||'Kuch galat ho gaya');if(r.status>=500||r.status==404)continue;throw lastErr}
+      API=base;d._api=base;return d;
+    }catch(e){lastErr=e;if(e.message&&!/fetch|network|load/i.test(e.message))throw e}
+  }
+  throw lastErr||new Error('Server nahi mila, thodi der baad try karo')}
 function saveHist(link,tool){try{let h=JSON.parse(localStorage.getItem('ck_hist')||'[]');h.unshift({link,tool,t:Date.now()});h=h.slice(0,30);localStorage.setItem('ck_hist',JSON.stringify(h));renderHist()}catch(e){}}
 function renderHist(){try{let h=JSON.parse(localStorage.getItem('ck_hist')||'[]');$('history').innerHTML=h.length?h.map(x=>'<div>'+esc(x.tool)+' · '+esc(x.link)+'</div>').join(''):'<div>Abhi khali hai.</div>'}catch(e){}}
 function clearHistory(){localStorage.removeItem('ck_hist');renderHist()}
 function show(d,link,tool){
   if(link)saveHist(link,tool||'Tool');
   let html=(d.files||[]).map(f=>{
-    const url=API+f.url, isImg=/\.(jpg|jpeg|png|gif|webp)$/i.test(f.name), isMp3=f.name.endsWith('.mp3');
+    const url=(d._api||API)+f.url, isImg=/\.(jpg|jpeg|png|gif|webp)$/i.test(f.name), isMp3=f.name.endsWith('.mp3');
     return '<div class="clip"><b>'+esc(f.name)+'</b> · '+f.size_mb+' MB<br>'
     +(isImg?'<img class="thumb" src="'+url+'">':isMp3?'':'<video controls preload="metadata" src="'+url+'"></video>')
     +'<br><a class="btn" href="'+url+'" download>⬇️ Download ('+f.size_mb+' MB)</a>'

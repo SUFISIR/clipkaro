@@ -30,6 +30,14 @@
 <li><b>🌙 Dark mode + हिंदी/English</b> + <b>📱 PWA install</b> (phone par app jaisa).</li>
 </ul>
 
+<h2>Speed aur servers</h2>
+<ul>
+<li><b>Download:</b> IDM style — video 8 hisso mein ek saath parallel download hoti hai, bade chunk, auto-retry.</li>
+<li><b>Shorts:</b> sabse tez encode setting (ultrafast) + sirf chahiye wala hissa kaatna, poori video process nahi hoti jab time frame do.</li>
+<li><b>Naapi gayi speed (test, 14 Dec 2026):</b> 10 second ki Short clip banne mein ~29 second lage (download + encode mila kar, test machine par). Asal time video ki lambai, quality aur YouTube ki rok par nirbhar hai — bot-check aaye toh dobara try mein extra time lagta hai.</li>
+<li><b>3 server (failover):</b> website khulte hi teeno engine server (clipkaro-api, -2, -3) check hote hain, jo sabse tez jawab de wahi use hota hai; ek fail ho toh dusra apne aap try hota hai. Frontend Cloudflare CDN par hai isliye page turant khulta hai.</li>
+<li><b>Kaggle/Colab:</b> ye lambe samay chalne wale server nahi hain (session band ho jata hai, pakka address nahi milta), isliye website ka main engine nahi ban sakte. Jab woh uplabdh hon, chat mein link bhejoge toh wahan extra worker ki tarah kaam le sakte hain — website ke liye upar wale 3 server hi bharosemand hain.</li>
+</ul>
 <h2>Sachai / limits</h2>
 <ul>
 <li>Private ya login wali video/post download nahi hogi.</li>
