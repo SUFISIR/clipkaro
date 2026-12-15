@@ -40,9 +40,9 @@ footer{text-align:center;color:#777;font-size:13px;padding:20px}
 </section>
 
 <section class="card" id="p3" hidden>
-<label>Chhota link daalo (bit.ly wala)</label><input id="uurl" placeholder="https://bit.ly/...">
+<label>Chhota / ad wala link daalo</label><input id="uurl" placeholder="bit.ly ya ad redirect wala link">
 <button class="go" id="b3" onclick="unshorten()">Asli Link Dikhao</button>
-<p class="note">Link khole bina pata chalega woh asal mein kahan le jata hai. Shak wala link hoga toh warning milegi.</p>
+<p class="note">Link khole bina poora rasta follow hoga — beech ke fake ad redirect 📢 mark honge aur asli jagah dikhegi. Captcha ya ad-timer wala link wahi ruk jayega, bypass nahi hoga.</p>
 </section>
 
 <div id="out"></div>
@@ -59,9 +59,14 @@ async function shorts(){if(!surl.value.trim())return alert('Pehle link daalo');b
 async function download(){if(!durl.value.trim())return alert('Pehle link daalo');busy(b2,1,'Download Karo');out.innerHTML='';
  try{show(await post('/download',{url:durl.value.trim(),type:dtype.value}))}
  catch(e){out.innerHTML='<div class="clip">❌ '+e.message+'</div>'}busy(b2,0,'Download Karo')}
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function unshorten(){if(!uurl.value.trim())return alert('Pehle link daalo');busy(b3,1,'Asli Link Dikhao');out.innerHTML='';
  try{const d=await post('/unshorten',{url:uurl.value.trim()});
- out.innerHTML='<div class="clip">'+(d.suspicious?'⚠️ <b>Shak wala link!</b><br>'+d.warnings.join('<br>')+'<br><br>':'✅ Link theek lagta hai.<br><br>')
- +'<b>Asli jagah:</b><br>'+d.final+'<br><br><b>Rasta:</b><br>'+d.chain.join('<br>⬇️<br>')+'</div>'}
- catch(e){out.innerHTML='<div class="clip">❌ '+e.message+'</div>'}busy(b3,0,'Asli Link Dikhao')}
+ const mark={ad:'📢 AD / fake redirect',shortener:'🔗 short link',site:'🌐 site'};
+ const hops=(d.hops||d.chain.map(u=>({url:u,kind:'site'}))).map((h,i)=>
+   '<div style="margin:6px 0;word-break:break-all">'+(i+1)+'. <b>'+(mark[h.kind]||h.kind)+'</b>'+(h.note?' — '+esc(h.note):'')+'<br>'+esc(h.url)+'</div>').join('⬇️');
+ out.innerHTML='<div class="clip">'+(d.warnings&&d.warnings.length?'⚠️ '+d.warnings.map(esc).join('<br>⚠️ ')+'<br><br>':'✅ Link theek lagta hai.<br><br>')
+ +(d.reached_final===false?'<b>Asli jagah tak nahi pahuncha</b> — rasta yahan ruka:<br>':'<b>✅ Asli jagah:</b><br>')
+ +'<span style="word-break:break-all">'+esc(d.final)+'</span><br><br><b>Poora rasta:</b>'+hops+'</div>'}
+ catch(e){out.innerHTML='<div class="clip">❌ '+esc(e.message)+'</div>'}busy(b3,0,'Asli Link Dikhao')}
 </script></body></html>
