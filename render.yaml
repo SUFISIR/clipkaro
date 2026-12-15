@@ -1,3 +1,9 @@
+# Primary backend clipkaro-api2 was created manually in the new Render
+# account and auto-deploys from main; it is NOT managed by this blueprint.
+# clipkaro-api-2 (old account) is stuck on an old build and every deploy
+# fails, sending failure mails on each push. autoDeploy is OFF so pushes
+# no longer trigger it. Do not re-enable until its deploy is fixed manually
+# in the Render dashboard (check build logs there first).
 services:
   - type: web
     name: clipkaro-api-2
@@ -5,3 +11,4 @@ services:
     plan: free
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
+    autoDeploy: false

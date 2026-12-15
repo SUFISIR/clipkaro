@@ -61,7 +61,7 @@ exceeds the size cap, so the picker chooses the highest quality that fits.</p>
 <tr><td>Playlist download</td><td class="warn">PARTIAL</td><td>yt-dlp only; YouTube playlists hit the same bot-wall — no Invidious playlist fallback yet</td></tr>
 <tr><td>Homepage / brief / about / privacy / terms / contact</td><td class="pass">PASS</td><td>200 (clean-URL 308 redirects for .html pages)</td></tr>
 <tr><td>PWA manifest / service worker</td><td class="pass">PASS</td><td><code>/manifest.json</code> 200, <code>/sw.js</code> 200</td></tr>
-<tr><td>Second backend (clipkaro-api-2)</td><td class="warn">LAGGING</td><td>Still on older build <code>section19-health-pot</code>; primary api2 is current. Frontend tries servers in order.</td></tr>
+<tr><td>Second backend (clipkaro-api-2)</td><td class="warn">REMOVED</td><td>Stuck on older build <code>section19-health-pot</code>, deploys failing. Removed from frontend and auto-deploy disabled in render.yaml; site runs on clipkaro-api2 only.</td></tr>
 </table>
 
 <h2>Known limits (honest)</h2>
