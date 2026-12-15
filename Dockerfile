@@ -1,7 +1,14 @@
+FROM node:22-slim AS bgutil
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN git clone --depth 1 https://github.com/Brainicism/bgutil-ytdlp-pot-provider /bgutil \
+ && cd /bgutil/server && npm ci --ignore-scripts && npx tsc && npm prune --omit=dev
 FROM python:3.12-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg curl unzip ca-certificates && rm -rf /var/lib/apt/lists/*
 # Deno: yt-dlp JS challenge solver (YouTube ke liye zaroori)
 COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
+# PO-token provider (bgutil script mode): YouTube bot-wall bypass for datacenter IPs
+COPY --from=node:22-slim /usr/local/bin/node /usr/local/bin/node
+COPY --from=bgutil /bgutil/server /opt/bgutil/server
 # Cloudflare WARP egress: Render datacenter IP ko YouTube bot-wall deta hai,
 # WARP tunnel se traffic Cloudflare IP se nikalta hai (wireproxy userspace, ~4MB RAM)
 RUN curl -fsSL -o /usr/local/bin/wgcf https://github.com/ViRb3/wgcf/releases/download/v2.2.31/wgcf_2.2.31_linux_amd64 \

@@ -216,9 +216,11 @@ def guard_url(url):
     if not _public_host(url): raise HTTPException(400, "Private/local address wala link nahi chalega.")
     return url
 YT_ARGS = ["-4", "--proxy", "socks5://127.0.0.1:1080", "--js-runtimes", "deno",
-           "--extractor-args", "youtube:player_client=mweb,tv,web_safari"]
+           "--extractor-args", "youtube:player_client=mweb",
+           "--extractor-args", "youtubepot-bgutilscript:server_home=/opt/bgutil/server"]
 YT_FALLBACK = ["-4", "--js-runtimes", "deno",
-               "--extractor-args", "youtube:player_client=tv,android_vr,default"]
+               "--extractor-args", "youtube:player_client=mweb,tv",
+               "--extractor-args", "youtubepot-bgutilscript:server_home=/opt/bgutil/server"]
 
 _prog = threading.local()
 def _set_prog(pct, stage):
@@ -509,7 +511,7 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section15-range-query-only", "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section16-potoken", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"])}
     return _health_cache
 
