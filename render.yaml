@@ -1,11 +1,7 @@
 services:
   - type: web
     name: clipkaro-api
-    runtime: python
+    runtime: docker
     plan: free
-    buildCommand: pip install -r api/requirements.txt && (which ffmpeg || (apt-get update && apt-get install -y ffmpeg) || true)
-    startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT
+    dockerfilePath: ./Dockerfile
     healthCheckPath: /health
-    envVars:
-      - key: PYTHON_VERSION
-        value: 3.12.7
