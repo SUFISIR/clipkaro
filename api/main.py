@@ -428,7 +428,7 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section2", "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section3-ipv4", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"])}
     return _health_cache
 
@@ -575,8 +575,12 @@ def _resolve_public(u):
                          for info in socket.getaddrinfo(host_ascii, None, type=socket.SOCK_STREAM)]
         if not addresses or not all(_ip_is_public(ip) for ip in addresses):
             return None
-        # De-duplicate, keep resolver order.
-        return parsed, host_ascii, list(dict.fromkeys(addresses))
+        # De-duplicate; IPv4 first — Render has no IPv6 egress, and trying
+        # AAAA records first gave 'Network is unreachable' (Invidious fallback
+        # died before it started). yt-dlp already forces -4 for same reason.
+        uniq = list(dict.fromkeys(addresses))
+        uniq.sort(key=lambda ip: ip.version != 4)
+        return parsed, host_ascii, uniq
     except (ValueError, UnicodeError, OSError):
         return None
 
@@ -598,7 +602,7 @@ def _safe_http_get(url, timeout=12, max_bytes=262144, stream_to=None, deadline_s
     if parsed.query:
         path += "?" + parsed.query
     last_err = None
-    for ip in addresses[:4]:
+    for ip in addresses[:8]:
         conn = None
         try:
             raw = socket.create_connection((str(ip), port), timeout=timeout)
