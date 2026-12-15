@@ -269,7 +269,8 @@ def run(cmd, timeout=600):
     r = R(); r.returncode = proc.returncode; r.stdout = "".join(lines); r.stderr = ""
     if r.returncode:
         err = (r.stderr or r.stdout or "").strip().splitlines()
-        last = err[-1][:300] if err else ""
+        _errlines = [l for l in err if "ERROR" in l or "Sign in" in l]
+        last = (_errlines[-1] if _errlines else (err[-1] if err else ""))[:300]
         print("CMD FAIL:", cmd[0], last, flush=True)
         if "Sign in to confirm" in last or "not a bot" in last:
             raise HTTPException(502, f"YouTube ne server ko bot samajh kar roka — thodi der baad phir try karo, ya chat mein link bhejo. [{last[:160]}]")
@@ -511,7 +512,7 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section17-potoken-debug", "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section18-errline", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"])}
     return _health_cache
 
