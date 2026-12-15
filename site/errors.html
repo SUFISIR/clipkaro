@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipKaro — Error Log / Feature Audit</title>
+<style>
+body{font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#e8ecf8;margin:0;padding:24px;line-height:1.55}
+main{max-width:900px;margin:auto}
+h1{font-size:26px} h2{font-size:19px;margin-top:32px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border:1px solid #2a3358;padding:8px;text-align:left;vertical-align:top}
+.pass{color:#4ade80;font-weight:700}.fail{color:#f87171;font-weight:700}.warn{color:#fbbf24;font-weight:700}
+code{background:#161d38;padding:2px 6px;border-radius:6px}
+a{color:#8ab4ff}
+</style>
+</head>
+<body>
+<main>
+<h1>ClipKaro — Error Log &amp; Feature Audit</h1>
+<p>Last full live audit: <strong>15 Dec 2026</strong> against
+<code>clipkaro-api2.onrender.com</code> (backend version <code>section23-edge-full</code>)
+and <a href="https://clipkaro.pages.dev">clipkaro.pages.dev</a>.
+Every tool below was tested live end-to-end; exact errors are quoted.</p>
+
+<h2>The big error (fixed)</h2>
+<p><strong>Symptom:</strong> Shorts job for <code>youtu.be/YJ6MBae2ODE</code>,
+start 1:00, end 1:25, 1080p → “Server par dikkat hai — dusra server try ho raha hai…”
+(reported 7 times). Download MP4 1080p also failed with “Server tak baat nahi pahunchi”.</p>
+<p><strong>Root causes found, in layers:</strong></p>
+<ol>
+<li>YouTube bot-walls the Render datacenter IP (“Sign in to confirm you're not a bot”, HTTP 429) for every yt-dlp player client (mweb, web_safari, ios, android_vr, tv_embedded), with and without a PO token (bgutil), and via the WARP proxy too.</li>
+<li>The Invidious fallback originally downloaded the <em>whole</em> 42-minute source: the 1080p60 file is 1.69&nbsp;GB, above the 1.024&nbsp;GB cap, so it failed instantly as “file too big”, masked as a bot error.</li>
+<li>Section-only download fixed that, but googlevideo stream URLs return <strong>403</strong> from both Render egress and WARP egress, and the one working Invidious instance is unreachable directly from Render (“Network is unreachable”).</li>
+</ol>
+<p><strong>Fix:</strong> download only the DASH segments covering the requested seconds
+(located via the MP4 <code>sidx</code> box, init + segment ranges), fetched through a
+Cloudflare edge proxy function (<code>/api/ytstream</code>, googlevideo-host-only) whose
+egress googlevideo accepts. Full downloads and MP3 use the same edge path in 8&nbsp;MB ranges.
+<code>/info</code> falls back to Invidious metadata.</p>
+<p><strong>Evidence:</strong> exact user job now completes live — 25.0s clip,
+1080×1920, H.264+AAC, 13.77&nbsp;MB, verified with ffprobe after downloading the produced file.
+Download MP4 (YouTube) and MP3 also verified live. Note: a full 42-minute 1080p60 download
+exceeds the size cap, so the picker chooses the highest quality that fits.</p>
+
+<h2>Feature table (live)</h2>
+<table>
+<tr><th>Feature</th><th>Status</th><th>Evidence / exact error</th></tr>
+<tr><td>Health / ping / speed test data</td><td class="pass">PASS</td><td><code>/health</code> ok, <code>/ping</code> ok, <code>/speeddata</code> 200 (5&nbsp;MB)</td></tr>
+<tr><td>Shorts converter (trim 1:00–1:25, 1080p)</td><td class="pass">PASS</td><td>Was: “Server par dikkat hai…”. Now: done, 1080×1920, 25.0s, 13.77&nbsp;MB</td></tr>
+<tr><td>Download MP4 (YouTube)</td><td class="pass">PASS</td><td>Was: “Server tak baat nahi pahunchi”. Now: done via edge ranges</td></tr>
+<tr><td>Download MP3 (YouTube)</td><td class="pass">PASS</td><td>Done live, 0.23&nbsp;MB test file</td></tr>
+<tr><td>Download MP4/MP3 (direct file link)</td><td class="pass">PASS</td><td>Small direct MP4 + MP3 done in audit</td></tr>
+<tr><td>Video info</td><td class="pass">PASS</td><td>Was: “Is link ki jaankari nahi mili”. Now returns title/duration/thumbnail</td></tr>
+<tr><td>Thumbnail HD</td><td class="pass">PASS</td><td>~1–2s via direct i.ytimg.com</td></tr>
+<tr><td>Link Check (unshorten)</td><td class="pass">PASS</td><td>bit.ly chain resolved, ad hops marked</td></tr>
+<tr><td>Link shortener</td><td class="pass">PASS</td><td>Permanent KV links, 302 verified</td></tr>
+<tr><td>Edit: speed / reverse / compress / GIF</td><td class="pass">PASS</td><td>All completed in audit</td></tr>
+<tr><td>Merge / background music</td><td class="pass">PASS</td><td>Completed in audit</td></tr>
+<tr><td>Batch (max 5)</td><td class="pass">PASS</td><td>2-link batch done; &gt;5 rejected by design</td></tr>
+<tr><td>Playlist download</td><td class="warn">PARTIAL</td><td>yt-dlp only; YouTube playlists hit the same bot-wall — no Invidious playlist fallback yet</td></tr>
+<tr><td>Homepage / brief / about / privacy / terms / contact</td><td class="pass">PASS</td><td>200 (clean-URL 308 redirects for .html pages)</td></tr>
+<tr><td>PWA manifest / service worker</td><td class="pass">PASS</td><td><code>/manifest.json</code> 200, <code>/sw.js</code> 200</td></tr>
+<tr><td>Second backend (clipkaro-api-2)</td><td class="warn">LAGGING</td><td>Still on older build <code>section19-health-pot</code>; primary api2 is current. Frontend tries servers in order.</td></tr>
+</table>
+
+<h2>Known limits (honest)</h2>
+<ul>
+<li>Free Render CPU: a 25s 1080×1920 clip takes a few minutes end-to-end (encode is the slow part). Progress % is real.</li>
+<li>Private/login videos and captcha/ad-timer links cannot be fetched; the site says so instead of faking success.</li>
+<li>Very long videos at 1080p60 exceed the 1&nbsp;GB cap; highest fitting quality is used.</li>
+<li>Output files on the backend expire after ~6 hours. R2 storage (private bucket + presigned links) is prepared on a feature branch, pending approval/credentials.</li>
+</ul>
+<p><a href="/">← Back to ClipKaro</a> · <a href="/brief">Project brief</a></p>
+</main>
+</body>
+</html>
