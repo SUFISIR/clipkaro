@@ -37,7 +37,7 @@ def clean_url(url):
         return p._replace(query=urlencode(keep, doseq=True)).geturl()
     return url.strip()
 
-YT_ARGS = ["-4", "--js-runtimes", "deno",
+YT_ARGS = ["-4", "--proxy", "socks5://127.0.0.1:1080", "--js-runtimes", "deno",
            "--extractor-args", "youtube:player_client=tv,android_vr,default"]
 YT_FALLBACK = ["-4", "--js-runtimes", "deno",
                "--extractor-args", "youtube:player_client=web_safari,mweb,ios"]
@@ -88,7 +88,7 @@ def health():
         try: return subprocess.run(c, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
         except Exception: return None
     return {"ok": True, "yt_dlp": ver(["yt-dlp", "--version"]),
-            "deno": ver(["deno", "--version"]), "node": ver(["node", "--version"])}
+            "deno": ver(["deno", "--version"])}
 
 @app.post("/shorts")
 def shorts(req: ShortsReq):
@@ -411,7 +411,7 @@ def info(req: UrlReq):
 @app.get("/probe")
 def probe(url: str, client: str = "tv,android_vr,default"):
     """Debug: yt-dlp asal mein kya kehta hai (download nahi karta)."""
-    r = subprocess.run(["yt-dlp", "-4", "--js-runtimes", "deno", "--simulate", "--no-playlist",
+    r = subprocess.run(["yt-dlp", "-4", "--proxy", "socks5://127.0.0.1:1080", "--js-runtimes", "deno", "--simulate", "--no-playlist",
                         "--extractor-args", f"youtube:player_client={client}", "-f", "bv*[height<=1080]+ba/b", "--print", "%(title)s | %(format_id)s | %(height)sp",
                         clean_url(url)], capture_output=True, text=True, timeout=180)
     return {"rc": r.returncode, "out": r.stdout[-500:], "err": r.stderr[-1500:]}
