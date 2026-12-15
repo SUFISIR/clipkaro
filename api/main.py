@@ -84,10 +84,63 @@ def ytdlp(url, d, extra, playlist=False):
         for p in glob.glob(d + "/*"): os.remove(p)
         return run(base + YT_FALLBACK + [url])
 
+def yt_id(url):
+    m = re.search(r"(?:youtu\.be/|youtube\.com/(?:watch\?v=|shorts/|live/|embed/))([A-Za-z0-9_-]{11})", url)
+    return m.group(1) if m else None
+
+def invidious_fetch(url, d, height=1080, name="source", audio_only=False):
+    """YouTube bot-wall fallback: Invidious instance se stream lekar download."""
+    import urllib.request, json as _json
+    vid = yt_id(url)
+    if not vid: raise HTTPException(502, "YouTube ne server ko roka — chat mein link bhejo.")
+    instances = ["https://yt.chocolatemoo53.com"]
+    try:
+        req = urllib.request.Request("https://api.invidious.io/instances.json", headers={"User-Agent": "ClipKaro/1.0"})
+        data = _json.loads(urllib.request.urlopen(req, timeout=15).read())
+        instances += [x[1]["uri"] for x in data if x[1].get("type") == "https" and x[1].get("api")]
+    except Exception: pass
+    for inst in dict.fromkeys(instances):
+        try:
+            req = urllib.request.Request(f"{inst}/api/v1/videos/{vid}?fields=title,adaptiveFormats",
+                                         headers={"User-Agent": "ClipKaro/1.0"})
+            info = _json.loads(urllib.request.urlopen(req, timeout=30).read())
+            fmts = info.get("adaptiveFormats") or []
+            def hgt(f):
+                m = re.match(r"(\d+)p", f.get("qualityLabel") or "")
+                return int(m.group(1)) if m else 0
+            audios = [f for f in fmts if (f.get("type") or "").startswith("audio/mp4")]
+            audio = max(audios, key=lambda f: int(f.get("bitrate") or 0), default=None)
+            if not audio: continue
+            if audio_only:
+                tmp = os.path.join(d, "tmp-audio.m4a")
+                run(["curl", "-sL", "--retry", "3", "-o", tmp, audio["url"]])
+                out = os.path.join(d, "out-audio.mp3")
+                run(["ffmpeg", "-y", "-i", tmp, "-c:a", "libmp3lame", "-q:a", "0", out])
+                os.remove(tmp)
+                return out
+            videos = [f for f in fmts if (f.get("type") or "").startswith("video/mp4") and 0 < hgt(f) <= height]
+            if not videos: continue
+            video = max(videos, key=hgt)
+            print(f"Invidious fallback {inst} {hgt(video)}p", flush=True)
+            vp, ap = os.path.join(d, "tmp-v.mp4"), os.path.join(d, "tmp-a.m4a")
+            run(["curl", "-sL", "--retry", "3", "-o", vp, video["url"]])
+            run(["curl", "-sL", "--retry", "3", "-o", ap, audio["url"]])
+            out = os.path.join(d, name + ".mp4")
+            run(["ffmpeg", "-y", "-i", vp, "-i", ap, "-c", "copy", "-movflags", "+faststart", out])
+            os.remove(vp); os.remove(ap)
+            if os.path.getsize(out) > 10000: return out
+        except Exception as e:
+            print("Invidious fail", inst, str(e)[:150], flush=True)
+    raise HTTPException(502, "YouTube ne server ko bot samajh kar roka — thodi der baad try karo, ya chat mein link bhejo.")
+
 def fetch(url, d, height=1080, name="source"):
     height = min(max(int(height or 1080), 144), 2160)
-    ytdlp(url, d, ["-f", f"bv*[height<={height}]+ba/b[height<={height}]/b", "--merge-output-format", "mp4",
-                   "-o", os.path.join(d, name + ".%(ext)s")])
+    try:
+        ytdlp(url, d, ["-f", f"bv*[height<={height}]+ba/b[height<={height}]/b", "--merge-output-format", "mp4",
+                       "-o", os.path.join(d, name + ".%(ext)s")])
+    except HTTPException:
+        if yt_id(url): return invidious_fetch(url, d, height, name)
+        raise
     v = [p for p in glob.glob(d + "/" + name + ".*") if not p.endswith((".part",))]
     if not v: raise HTTPException(400, "Video download nahi hui.")
     return v[0]
@@ -134,8 +187,12 @@ def download(req: DlReq):
     job = uuid.uuid4().hex[:12]; d = os.path.join(ROOT, job); os.makedirs(d)
     if req.type == "audio":
         br = min(max(int(req.bitrate or 320), 64), 320)
-        ytdlp(req.url, d, ["-x", "--audio-format", "mp3", "--audio-quality", f"{br}K",
-                           "-o", os.path.join(d, "out-%(title).60s.%(ext)s")], playlist=req.playlist)
+        try:
+            ytdlp(req.url, d, ["-x", "--audio-format", "mp3", "--audio-quality", f"{br}K",
+                               "-o", os.path.join(d, "out-%(title).60s.%(ext)s")], playlist=req.playlist)
+        except HTTPException:
+            if not yt_id(req.url) or req.playlist: raise
+            invidious_fetch(req.url, d, audio_only=True)
     elif req.playlist:
         h = min(max(int(req.quality or 1080), 144), 2160)
         ytdlp(req.url, d, ["-f", f"bv*[height<={h}]+ba/b[height<={h}]/b", "--merge-output-format", "mp4",
