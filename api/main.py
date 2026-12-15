@@ -340,6 +340,7 @@ def invidious_fetch(url, d, height=1080, name="source", audio_only=False, sectio
                       and x[1].get("type") == "https" and x[1].get("api")
                       and isinstance(x[1].get("uri"), str)]
     except Exception: pass
+    last = 'no instance tried'
     for inst in dict.fromkeys(instances[:12]):
         try:
             info = json.loads(_safe_fetch_bytes(
@@ -383,8 +384,10 @@ def invidious_fetch(url, d, height=1080, name="source", audio_only=False, sectio
                 os.remove(vp); os.remove(ap)
             if os.path.getsize(out) > 10000: return out
         except Exception as e:
-            print("Invidious fail", inst, str(e)[:150], flush=True)
-    raise HTTPException(502, "YouTube ne server ko bot samajh kar roka — thodi der baad try karo, ya chat mein link bhejo.")
+            last = f"{type(e).__name__}: {getattr(e, 'detail', e)}"[:200]
+            print("Invidious fail", inst, last, flush=True)
+    raise HTTPException(502, "YouTube ne server ko bot samajh kar roka — thodi der baad try karo, ya chat mein link bhejo. "
+                             f"[fallback: {last}]")
 
 def fetch(url, d, height=1080, name="source", section=None):
     height = min(max(int(height or 1080), 144), 2160)
@@ -425,7 +428,7 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section2", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"])}
     return _health_cache
 
