@@ -330,13 +330,19 @@ def _proxy_fetch_bytes(url, timeout=30, max_bytes=2_000_000):
     instance is 'Network is unreachable' from Render, WARP egress may not be."""
     if not url.startswith("https://") or not _public_host(url):
         raise OSError("proxy fetch host rejected")
-    r = subprocess.run(["curl", "-sS", "--fail", "--proxy", "socks5h://127.0.0.1:1080",
-                        "--max-time", str(timeout), "--max-filesize", str(max_bytes),
-                        "-A", "Mozilla/5.0", url],
-                       capture_output=True, timeout=timeout + 10)
-    if r.returncode:
-        raise OSError(f"proxy curl {r.returncode}: {r.stderr.decode('utf-8','ignore')[:120]}")
-    return r.stdout[:max_bytes]
+    # HTTP proxy first: ffmpeg section download uses the same HTTP proxy, so
+    # the stream URL is issued to the same egress IP ffmpeg will use.
+    # (SOCKS egress is IPv6, HTTP egress IPv4 — mixing them gave 403.)
+    last = ""
+    for proxy in ("http://127.0.0.1:8080", "socks5h://127.0.0.1:1080"):
+        r = subprocess.run(["curl", "-sS", "--fail", "--proxy", proxy,
+                            "--max-time", str(timeout), "--max-filesize", str(max_bytes),
+                            "-A", "Mozilla/5.0", url],
+                           capture_output=True, timeout=timeout + 10)
+        if not r.returncode:
+            return r.stdout[:max_bytes]
+        last = f"proxy curl {r.returncode}: {r.stderr.decode('utf-8','ignore')[:120]}"
+    raise OSError(last)
 
 def invidious_fetch(url, d, height=1080, name="source", audio_only=False, section=None):
     """YouTube bot-wall fallback: Invidious instance se stream lekar download.
@@ -399,7 +405,7 @@ def invidious_fetch(url, d, height=1080, name="source", audio_only=False, sectio
                     # section through the same proxy with yt-dlp, then merge.
                     # ffmpeg through WARP HTTP proxy (same egress IP the
                     # stream URL was issued to)
-                    run(["ffmpeg", "-y", "-http_proxy", "http://127.0.0.1:8080",
+                    run(["ffmpeg", "-y", "-user_agent", "Mozilla/5.0", "-http_proxy", "http://127.0.0.1:8080",
                          "-ss", str(s), "-to", str(e), "-i", video["url"],
                          "-http_proxy", "http://127.0.0.1:8080",
                          "-ss", str(s), "-to", str(e), "-i", audio["url"],
@@ -457,7 +463,7 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section7-warpretry", "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section8-http-egress", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"])}
     return _health_cache
 
