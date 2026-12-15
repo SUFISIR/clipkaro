@@ -324,6 +324,20 @@ def _pick_invidious_video(fmts, height, section=None):
     return max(videos, key=lambda f: (hgt(f), "avc1" in (f.get("type") or ""),
                                        -int(f.get("bitrate") or 0)))
 
+def _proxy_fetch_bytes(url, timeout=30, max_bytes=2_000_000):
+    """Fetch via local WARP SOCKS proxy (curl). Only for fixed/validated
+    https hosts (Invidious instances): direct egress to the one working
+    instance is 'Network is unreachable' from Render, WARP egress may not be."""
+    if not url.startswith("https://") or not _public_host(url):
+        raise OSError("proxy fetch host rejected")
+    r = subprocess.run(["curl", "-sS", "--fail", "--proxy", "socks5h://127.0.0.1:1080",
+                        "--max-time", str(timeout), "--max-filesize", str(max_bytes),
+                        "-A", "Mozilla/5.0", url],
+                       capture_output=True, timeout=timeout + 10)
+    if r.returncode:
+        raise OSError(f"proxy curl {r.returncode}: {r.stderr.decode('utf-8','ignore')[:120]}")
+    return r.stdout[:max_bytes]
+
 def invidious_fetch(url, d, height=1080, name="source", audio_only=False, section=None):
     """YouTube bot-wall fallback: Invidious instance se stream lekar download.
     Instance list, API replies and stream URLs are all third-party controlled,
@@ -343,9 +357,12 @@ def invidious_fetch(url, d, height=1080, name="source", audio_only=False, sectio
     errs = []
     for inst in dict.fromkeys(instances[:12]):
         try:
-            info = json.loads(_safe_fetch_bytes(
-                f"{inst.rstrip('/')}/api/v1/videos/{vid}?fields=title,adaptiveFormats",
-                timeout=30, max_bytes=2_000_000))
+            api_url = f"{inst.rstrip('/')}/api/v1/videos/{vid}?fields=title,adaptiveFormats"
+            try:
+                raw = _safe_fetch_bytes(api_url, timeout=30, max_bytes=2_000_000)
+            except Exception:
+                raw = _proxy_fetch_bytes(api_url)
+            info = json.loads(raw)
             fmts = info.get("adaptiveFormats") or []
             audios = [f for f in fmts if (f.get("type") or "").startswith("audio/mp4") and f.get("url")]
             audio = max(audios, key=lambda f: int(f.get("bitrate") or 0), default=None)
@@ -373,9 +390,21 @@ def invidious_fetch(url, d, height=1080, name="source", audio_only=False, sectio
                         raise OSError(f"unexpected stream host {host}")
                 s, e = section
                 _set_prog(10, "Clip ka hissa download ho raha hai")
-                run(["ffmpeg", "-y", "-ss", str(s), "-to", str(e), "-i", video["url"],
-                     "-ss", str(s), "-to", str(e), "-i", audio["url"],
-                     "-c", "copy", "-movflags", "+faststart", out], timeout=300)
+                try:
+                    run(["ffmpeg", "-y", "-ss", str(s), "-to", str(e), "-i", video["url"],
+                         "-ss", str(s), "-to", str(e), "-i", audio["url"],
+                         "-c", "copy", "-movflags", "+faststart", out], timeout=300)
+                except HTTPException:
+                    # Stream URL may be bound to the WARP egress IP: fetch the
+                    # section through the same proxy with yt-dlp, then merge.
+                    vp, ap = os.path.join(d, "tmp-v.mp4"), os.path.join(d, "tmp-a.m4a")
+                    for src_url, dst in ((video["url"], vp), (audio["url"], ap)):
+                        run(["yt-dlp", "--newline", "--proxy", "socks5://127.0.0.1:1080",
+                             "--download-sections", f"*{s}-{e}", "--force-keyframes-at-cuts",
+                             "-o", dst, src_url], timeout=300)
+                    run(["ffmpeg", "-y", "-i", vp, "-i", ap, "-c", "copy",
+                         "-movflags", "+faststart", out])
+                    os.remove(vp); os.remove(ap)
             else:
                 vp, ap = os.path.join(d, "tmp-v.mp4"), os.path.join(d, "tmp-a.m4a")
                 _safe_download(video["url"], vp, max_bytes=1_024_000_000)
@@ -429,7 +458,7 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section4-ipv4dns", "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section5-warpfallback", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"])}
     return _health_cache
 
