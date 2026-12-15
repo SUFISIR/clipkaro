@@ -350,7 +350,7 @@ def _proxy_range(url, a, b, dest_fh):
     if not host.endswith(".googlevideo.com"):
         raise OSError(f"unexpected stream host {host}")
     sep = "&" if "?" in url else "?"
-    r = subprocess.run(["curl", "-sS", "--fail", "--proxy", "socks5h://127.0.0.1:1080",
+    r = subprocess.run(["curl", "-sS", "-L", "--fail", "--proxy", "socks5h://127.0.0.1:1080",
                         "--max-time", "300", "-A", "Mozilla/5.0",
                         "-w", "%{stderr}HTTP:%{http_code} SIZE:%{size_download}\n", "-r", f"{a}-{b}", f"{url}{sep}range={a}-{b}"],
                        stdout=dest_fh, stderr=subprocess.PIPE, timeout=320)
@@ -509,7 +509,7 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section13-fmt-debug", "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section14-follow-redirect", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"])}
     return _health_cache
 
