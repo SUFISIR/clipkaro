@@ -49,7 +49,7 @@ def secs(t):
     if t is None or t == "": return None
     try:
         parts = t.strip().split(":")
-        if not 1 <= len(parts) <= 3 or any(not re.fullmatch(r"\\d+(?:\\.\\d+)?", x) for x in parts):
+        if not 1 <= len(parts) <= 3 or any(not re.fullmatch(r"\d+(?:\.\d+)?", x) for x in parts):
             raise ValueError
         values = [float(x) for x in parts]
         value = sum(v * 60 ** i for i, v in enumerate(reversed(values)))
@@ -270,7 +270,7 @@ def download(req: DlReq):
 def file(job: str, name: str):
     if not re.fullmatch(r"[a-f0-9]{12}", job):
         raise HTTPException(404, "File nahi mila.")
-    if not name or "\\\\" in name or any(part in ("", ".", "..") for part in name.split("/")):
+    if not name or "\\" in name or any(part in ("", ".", "..") for part in name.split("/")):
         raise HTTPException(400, "Galat file path.")
     base = os.path.realpath(os.path.join(ROOT, job))
     p = os.path.realpath(os.path.join(base, name))
