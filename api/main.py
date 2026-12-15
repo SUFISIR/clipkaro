@@ -27,9 +27,9 @@ def clean_url(url):
         return p._replace(query=urlencode(keep, doseq=True)).geturl()
     return url.strip()
 
-YT_ARGS = ["-4", "--js-runtimes", "deno,node",
+YT_ARGS = ["-4", "--js-runtimes", "deno",
            "--extractor-args", "youtube:player_client=default,mweb;getpot_bgutil_baseurl=http://127.0.0.1:4416"]
-YT_FALLBACK = ["-4", "--js-runtimes", "deno,node",
+YT_FALLBACK = ["-4", "--js-runtimes", "deno",
                "--extractor-args", "youtube:player_client=tv,android_vr,web_safari,mweb;getpot_bgutil_baseurl=http://127.0.0.1:4416"]
 
 def run(cmd, timeout=600):
@@ -47,7 +47,7 @@ def run(cmd, timeout=600):
 
 def ytdlp(url, d, extra):
     url = clean_url(url)
-    base = ["yt-dlp", "-N", "8", "--http-chunk-size", "10M", "--retries", "10",
+    base = ["yt-dlp", "-N", "4", "--http-chunk-size", "10M", "--retries", "10",
             "--fragment-retries", "10", "--no-playlist"] + extra
     try:
         return run(base + YT_ARGS + [url])
@@ -58,7 +58,7 @@ def ytdlp(url, d, extra):
         return run(base + YT_FALLBACK + [url])
 
 def fetch(url, d):
-    ytdlp(url, d, ["-f", "bv*+ba/b", "--merge-output-format", "mp4",
+    ytdlp(url, d, ["-f", "bv*[height<=1080]+ba/b[height<=1080]/b", "--merge-output-format", "mp4",
                    "-o", os.path.join(d, "source.%(ext)s")])
     v = [p for p in glob.glob(d + "/source.*") if not p.endswith((".part",))]
     if not v: raise HTTPException(400, "Video download nahi hui.")
@@ -94,7 +94,7 @@ def shorts(req: ShortsReq):
     vf = ("scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1")
     for i, (a, b) in enumerate(spans, 1):
         run(["ffmpeg", "-y", "-ss", str(a), "-to", str(b), "-i", src, "-vf", vf,
-             "-c:v", "libx264", "-crf", "24", "-preset", "veryfast", "-maxrate", "4M",
+             "-c:v", "libx264", "-crf", "24", "-preset", "ultrafast", "-threads", "1", "-maxrate", "4M",
              "-bufsize", "8M", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
              os.path.join(d, f"out-clip{i:02d}.mp4")])
     os.remove(src)
