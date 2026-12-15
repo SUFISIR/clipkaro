@@ -219,8 +219,7 @@ _POT = ["--extractor-args", "youtubepot-bgutilscript:server_home=/opt/bgutil/ser
 def _yt_args(client, proxy=False):
     a = ["-4", "--js-runtimes", "deno", "--extractor-args", f"youtube:player_client={client}"] + _POT
     return (["--proxy", "socks5://127.0.0.1:1080"] + a) if proxy else a
-YT_ATTEMPTS = [_yt_args("mweb", proxy=True), _yt_args("mweb"), _yt_args("web_safari"),
-               _yt_args("ios"), _yt_args("android_vr"), _yt_args("tv_embedded")]
+YT_ATTEMPTS = [_yt_args("mweb", proxy=True), _yt_args("mweb")]
 YT_ARGS = YT_ATTEMPTS[0]
 YT_FALLBACK = YT_ATTEMPTS[1]
 
@@ -371,6 +370,28 @@ def _proxy_range(url, a, b, dest_fh):
     if os.fstat(dest_fh.fileno()).st_size == 0:
         raise OSError(f"edge range empty {a}-{b}")
 
+def _edge_download(fmt, path, max_bytes):
+    """Full stream download in 8MB edge-proxy ranges (googlevideo 403s
+    direct Render/WARP egress)."""
+    total = int(fmt.get("clen") or fmt.get("contentLength") or 0)
+    if total and total > max_bytes:
+        raise OSError("file too big")
+    done = 0
+    with open(path, "wb") as fh:
+        while True:
+            end = done + 8_000_000 - 1
+            if total: end = min(end, total - 1)
+            before = fh.tell()
+            _proxy_range(fmt["url"], done, end, fh)
+            got = fh.tell() - before
+            done += got
+            if total:
+                _set_prog(10 + 60 * done / total, "Download ho raha hai")
+                if done >= total: break
+            if got < 8_000_000: break
+            if done > max_bytes: raise OSError("file too big")
+    return path
+
 def _invidious_section_file(fmt, section, path):
     """Download only the DASH segments covering section (init + moof/mdat
     segments located via the sidx box) through the WARP proxy — the stream
@@ -439,7 +460,7 @@ def invidious_fetch(url, d, height=1080, name="source", audio_only=False, sectio
             if not audio: errs.append(f"{_host(inst)} no-audio fmts={len(fmts)}"); continue
             if audio_only:
                 tmp = os.path.join(d, "tmp-audio.m4a")
-                _safe_download(audio["url"], tmp, max_bytes=512_000_000)
+                _edge_download(audio, tmp, 512_000_000)
                 out = os.path.join(d, "out-audio.mp3")
                 run(["ffmpeg", "-y", "-i", tmp, "-c:a", "libmp3lame", "-q:a", "0", out])
                 os.remove(tmp)
@@ -469,8 +490,8 @@ def invidious_fetch(url, d, height=1080, name="source", audio_only=False, sectio
                 os.remove(vp); os.remove(ap)
             else:
                 vp, ap = os.path.join(d, "tmp-v.mp4"), os.path.join(d, "tmp-a.m4a")
-                _safe_download(video["url"], vp, max_bytes=1_024_000_000)
-                _safe_download(audio["url"], ap, max_bytes=512_000_000)
+                _edge_download(video, vp, 1_024_000_000)
+                _edge_download(audio, ap, 512_000_000)
                 run(["ffmpeg", "-y", "-i", vp, "-i", ap, "-c", "copy", "-movflags", "+faststart", out])
                 os.remove(vp); os.remove(ap)
             if os.path.getsize(out) > 10000: return out
@@ -520,7 +541,7 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section22-edge-proxy", "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section23-edge-full", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"]),
                          "node": ver(["node", "--version"]),
                          "pot": (lambda r: ((getattr(r,"stdout","") or "") + (getattr(r,"stderr","") or "")).strip()[:200])(subprocess.run(["node", "/opt/bgutil/server/build/generate_once.js", "--version"], capture_output=True, text=True, timeout=20))}
@@ -1087,6 +1108,18 @@ def info(req: UrlReq):
         except HTTPException as e:
             if "youtube" not in url and "youtu.be" not in url: raise
             last_err = e.detail
+    vid = yt_id(url)
+    if vid:
+        try:
+            api_url = f"https://yt.chocolatemoo53.com/api/v1/videos/{vid}?fields=title,lengthSeconds"
+            try: raw = _safe_fetch_bytes(api_url, timeout=30, max_bytes=2_000_000)
+            except Exception: raw = _proxy_fetch_bytes(api_url)
+            j = json.loads(raw)
+            return {"title": j.get("title"), "duration": j.get("lengthSeconds"),
+                    "thumbnail": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+                    "extractor": "youtube", "is_playlist": False, "count": 0}
+        except Exception:
+            pass
     raise HTTPException(400, f"Is link ki jaankari nahi mili. [{last_err}]")
 
 
