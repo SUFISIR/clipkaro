@@ -296,7 +296,7 @@ label.flabel{display:block;font-size:11px;font-weight:600;color:var(--muted);mar
 <script>
 lucide.createIcons();
 const $=id=>document.getElementById(id);
-const SERVERS=["https://clipkaro-api.onrender.com","https://clipkaro-api-2.onrender.com","https://clipkaro-api-3.onrender.com"];
+const SERVERS=["https://clipkaro-api.onrender.com","https://clipkaro-api2.onrender.com","https://clipkaro-api-2.onrender.com"];
 let API=SERVERS[0];
 (async()=>{try{
   const checks=SERVERS.map(async u=>{const t0=performance.now();
@@ -456,6 +456,42 @@ function showResult(id,html,error){
   box.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 function loading(id){showResult(id,'⏳ Ban raha hai… thoda ruko.')}
+function showProgress(id,pct,stage){
+  showResult(id,'<b>⏳ '+esc(stage||'Kaam chal raha hai')+' — '+pct+'%</b>'
+   +'<div style="height:14px;background:#0b0e19;border:1px solid var(--border);border-radius:8px;margin-top:10px;overflow:hidden">'
+   +'<div style="height:100%;width:'+pct+'%;background:var(--gradient);transition:width .5s"></div></div>');
+}
+/* Real % progress: job shuru -> poll. Purana server ho toh seedha postJson fallback. */
+async function postJob(path,body,resultId){
+  if(_inflight)throw new Error('Ek kaam pehle se chal raha hai — use khatam hone do.');
+  _inflight=true;
+  try{
+    const order=[API,...SERVERS.filter(u=>u!=API)];let lastErr;
+    for(const base of order){
+      try{
+        const r=await fetch(base+'/job'+path,{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
+        if(r.status==404)break; /* purana server: fallback */
+        const d=await r.json().catch(()=>({}));
+        if(!r.ok)throw new Error(d.detail||('Server error '+r.status));
+        API=base;showProgress(resultId,2,'Shuru ho raha hai');
+        const t0=Date.now();
+        while(Date.now()-t0<900000){
+          await new Promise(res=>setTimeout(res,800));
+          const jr=await fetch(base+'/job/'+d.job_id,{signal:AbortSignal.timeout(15000)});
+          const j=await jr.json().catch(()=>({}));
+          if(!jr.ok)throw new Error(j.detail||'Job gayab ho gaya — dobara try karo');
+          if(j.status=='done'){showProgress(resultId,100,'Ho gaya');const out=j.result||{};out._api=base;return out}
+          if(j.status=='error')throw new Error(j.error||'Kaam fail ho gaya');
+          showProgress(resultId,j.percent||2,j.stage);
+        }
+        throw new Error('Bahut time lag gaya — dobara try karo');
+      }catch(e){lastErr=e;if(e.message&&!/fetch|network|load|timeout/i.test(e.message))throw e}
+    }
+    _inflight=false;
+    return await postJson(path,body);
+  }finally{_inflight=false}
+}
 let _retry=null;
 function showError(id,e,retryFn){
   _retry=retryFn||null;
@@ -535,9 +571,9 @@ async function processVideo(){
   const mp3=$('format').value=='mp3';
   busy(btn,true,'Processing...');loading('videoResult');
   try{
-    const d=await postJson('/download',{url,type:mp3?'audio':'video',
+    const d=await postJob('/download',{url,type:mp3?'audio':'video',
       quality:mp3?1080:+$('quality').value,bitrate:mp3?+$('quality').value:320,
-      playlist:$('dplaylist').checked});
+      playlist:$('dplaylist').checked},'videoResult');
     showFiles('videoResult',d,url,mp3?'MP3':'Download');
   }catch(e){showError('videoResult',e,processVideo)}finally{busy(btn,false)}
 }
@@ -546,8 +582,8 @@ async function batch(){
   if(!urls.length||!urls.every(validUrl)){showResult('videoResult','Har line mein ek sahi link daalo.',true);return}
   const mp3=$('format').value=='mp3';
   busy(btn,true);loading('videoResult');
-  try{showFiles('videoResult',await postJson('/batch',{urls,type:mp3?'audio':'video',
-    quality:mp3?1080:+$('quality').value,bitrate:mp3?+$('quality').value:320}),urls[0],'Batch ('+urls.length+')')}
+  try{showFiles('videoResult',await postJob('/batch',{urls,type:mp3?'audio':'video',
+    quality:mp3?1080:+$('quality').value,bitrate:mp3?+$('quality').value:320},'videoResult'),urls[0],'Batch ('+urls.length+')')}
   catch(e){showError('videoResult',e,batch)}finally{busy(btn,false)}
 }
 async function shortenUrl(){
@@ -574,8 +610,8 @@ async function makeShorts(){
   const u=$('surl').value.trim(),btn=$('shortsBtn');
   if(!validUrl(u)){showResult('shortsResult','Pehle sahi YouTube link daalo.',true);return}
   busy(btn,true);loading('shortsResult');
-  try{showFiles('shortsResult',await postJson('/shorts',{url:u,start:$('start').value.trim()||null,
-    end:$('end').value.trim()||null,part:+$('part').value,quality:+$('squality').value}),u,'Shorts')}
+  try{showFiles('shortsResult',await postJob('/shorts',{url:u,start:$('start').value.trim()||null,
+    end:$('end').value.trim()||null,part:+$('part').value,quality:+$('squality').value},'shortsResult'),u,'Shorts')}
   catch(e){showError('shortsResult',e,makeShorts)}finally{busy(btn,false)}
 }
 async function unshorten(){
@@ -603,19 +639,39 @@ async function edit(){
   busy(btn,true);loading('editResult');
   try{
     if(a=='merge'){if(!validUrl($('eurl2').value.trim()))throw new Error('Dusri video ka sahi link bhi daalo');
-      showFiles('editResult',await postJson('/merge',{url1:u,url2:$('eurl2').value.trim()}),u,'Merge')}
+      showFiles('editResult',await postJob('/merge',{url1:u,url2:$('eurl2').value.trim()},'editResult'),u,'Merge')}
     else if(a=='bgmusic'){if(!validUrl($('emusic').value.trim()))throw new Error('Music ka sahi link bhi daalo');
-      showFiles('editResult',await postJson('/bgmusic',{url:u,music_url:$('emusic').value.trim(),volume:+$('evol').value}),u,'BG Music')}
-    else showFiles('editResult',await postJson('/edit',{url:u,action:a,speed:+$('espeed').value,
-      start:$('estart').value.trim()||null,end:$('eend').value.trim()||null}),u,'Edit '+a);
+      showFiles('editResult',await postJob('/bgmusic',{url:u,music_url:$('emusic').value.trim(),volume:+$('evol').value},'editResult'),u,'BG Music')}
+    else showFiles('editResult',await postJob('/edit',{url:u,action:a,speed:+$('espeed').value,
+      start:$('estart').value.trim()||null,end:$('eend').value.trim()||null},'editResult'),u,'Edit '+a);
   }catch(e){showError('editResult',e,edit)}finally{busy(btn,false)}
 }
 async function thumb(){
   const u=$('thurl').value.trim(),btn=$('thumbBtn');
   if(!validUrl(u)){showResult('moreResult','Pehle sahi video link daalo.',true);return}
-  busy(btn,true);loading('moreResult');
-  try{showFiles('moreResult',await postJson('/thumbnail',{url:u},120000),u,'Thumbnail')}
-  catch(e){showError('moreResult',e,thumb)}finally{busy(btn,false)}
+  busy(btn,true);
+  try{
+    const m=u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|live\/|embed\/))([A-Za-z0-9_-]{11})/);
+    if(m){ /* YouTube: seedha i.ytimg.com, backend wait nahi — 1-2 second */
+      showProgress('moreResult',60,'Thumbnail aa raha hai');
+      for(const name of ['maxresdefault','sddefault','hqdefault']){
+        const url='https://i.ytimg.com/vi/'+m[1]+'/'+name+'.jpg';
+        const ok=await new Promise(res=>{const i=new Image();i.onload=()=>res(i.naturalWidth>200);i.onerror=()=>res(false);i.src=url});
+        if(ok){saveHist(u,'Thumbnail');
+          showResult('moreResult','✅ Ho gaya!<div class="clip"><img class="thumb" alt="" src="'+url+'"><br>'
+           +'<button type="button" class="btn" onclick="dlThumb(\''+url+'\')">⬇️ Download HD</button>'
+           +'<a class="btn share" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(url)+'">WhatsApp</a></div>');
+          return}
+      }
+    }
+    loading('moreResult');
+    showFiles('moreResult',await postJob('/thumbnail',{url:u},'moreResult'),u,'Thumbnail');
+  }catch(e){showError('moreResult',e,thumb)}finally{busy(btn,false)}
+}
+async function dlThumb(url){
+  try{const b=await (await fetch(url)).blob();const a=document.createElement('a');
+    a.href=URL.createObjectURL(b);a.download='thumbnail-hd.jpg';a.click()}
+  catch(e){window.open(url,'_blank')}
 }
 async function speedtest(){
   const btn=$('speedBtn');busy(btn,true,'Speed nap raha hai…');loading('moreResult');

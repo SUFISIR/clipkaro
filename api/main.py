@@ -55,12 +55,36 @@ def clean_url(url):
     return url.strip()
 
 YT_ARGS = ["-4", "--proxy", "socks5://127.0.0.1:1080", "--js-runtimes", "deno",
-           "--extractor-args", "youtube:player_client=mweb,tv,web_safari", "--extractor-args", "youtubepot-bgutilscript:server_home=/opt/bgutil"]
+           "--extractor-args", "youtube:player_client=mweb,tv,web_safari"]
 YT_FALLBACK = ["-4", "--js-runtimes", "deno",
-               "--extractor-args", "youtube:player_client=tv,android_vr,default", "--extractor-args", "youtubepot-bgutilscript:server_home=/opt/bgutil"]
+               "--extractor-args", "youtube:player_client=tv,android_vr,default"]
+
+_prog = threading.local()
+def _set_prog(pct, stage):
+    cb = getattr(_prog, "cb", None)
+    if cb:
+        try: cb(max(0, min(99, int(pct))), stage)
+        except Exception: pass
 
 def run(cmd, timeout=600):
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    # Stream output taaki real % progress mile (yt-dlp download %, ffmpeg time)
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    lines = []
+    try:
+        for line in proc.stdout:
+            lines.append(line)
+            m = re.search(r"\[download\]\s+([\d.]+)%", line)
+            if m: _set_prog(float(m.group(1)) * 0.8, "Download ho raha hai")
+            elif "time=" in line and getattr(_prog, "duration", None):
+                t = re.search(r"time=(\d+):(\d+):([\d.]+)", line)
+                if t:
+                    cur = int(t.group(1))*3600 + int(t.group(2))*60 + float(t.group(3))
+                    _set_prog(80 + 19 * min(cur / _prog.duration, 1), "Video ban raha hai")
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill(); raise
+    class R: pass
+    r = R(); r.returncode = proc.returncode; r.stdout = "".join(lines); r.stderr = ""
     if r.returncode:
         err = (r.stderr or r.stdout or "").strip().splitlines()
         last = err[-1][:300] if err else ""
@@ -74,7 +98,7 @@ def run(cmd, timeout=600):
 
 def ytdlp(url, d, extra, playlist=False):
     url = clean_url(url)
-    base = ["yt-dlp", "-N", "8", "--http-chunk-size", "10M", "--retries", "10",
+    base = ["yt-dlp", "--newline", "-N", "8", "--http-chunk-size", "10M", "--retries", "10",
             "--fragment-retries", "10"] + ([] if playlist else ["--no-playlist"]) + extra
     try:
         return run(base + YT_ARGS + [url])
@@ -362,17 +386,30 @@ def batch(req: BatchReq):
 @app.post("/thumbnail")
 def thumbnail(req: UrlReq):
     job, d = _job()
+    # FAST PATH: YouTube thumbnail seedha i.ytimg.com se — yt-dlp extraction nahi (52s -> ~1s)
+    vid = yt_id(req.url)
+    if vid:
+        import urllib.request as _u
+        for name in ("maxresdefault", "sddefault", "hqdefault"):
+            try:
+                data = _u.urlopen(f"https://i.ytimg.com/vi/{vid}/{name}.jpg", timeout=10).read()
+                if len(data) > 5000:
+                    open(os.path.join(d, "out-thumbnail-hd.jpg"), "wb").write(data)
+                    return listing(d, job)
+            except Exception: pass
+    # Generic: page ka og:image (tez), warna yt-dlp kam retries ke saath
+    try:
+        import urllib.request as _u
+        html = _u.urlopen(_u.Request(req.url, headers={"User-Agent": "Mozilla/5.0"}), timeout=8).read(400000).decode("utf-8", "ignore")
+        m = re.search(r'property="og:image"[^>]*content="([^"]+)"', html) or re.search(r'content="([^"]+)"[^>]*property="og:image"', html)
+        if m:
+            data = _u.urlopen(_u.Request(m.group(1).replace("&amp;", "&"), headers={"User-Agent": "Mozilla/5.0"}), timeout=10).read()
+            if len(data) > 3000:
+                open(os.path.join(d, "out-thumbnail.jpg"), "wb").write(data)
+                return listing(d, job)
+    except Exception: pass
     ytdlp(req.url, d, ["--skip-download", "--write-thumbnail", "--convert-thumbnails", "jpg",
-                       "-o", os.path.join(d, "out-thumbnail.%(ext)s")])
-    # YouTube maxres seedha try karo (sabse bada)
-    m = re.search(r"(?:v=|youtu\.be/|shorts/)([\w-]{11})", req.url)
-    if m:
-        try:
-            import urllib.request as _u
-            data = _u.urlopen(f"https://i.ytimg.com/vi/{m.group(1)}/maxresdefault.jpg", timeout=15).read()
-            if len(data) > 5000:
-                open(os.path.join(d, "out-thumbnail-hd.jpg"), "wb").write(data)
-        except Exception: pass
+                       "--retries", "2", "-o", os.path.join(d, "out-thumbnail.%(ext)s")])
     out = listing(d, job)
     if not out["files"]: raise HTTPException(400, "Thumbnail nahi mila is link par.")
     return out
@@ -501,7 +538,7 @@ def info(req: UrlReq):
 def probe(url: str, client: str = "mweb,tv,web_safari"):
     """Debug: yt-dlp asal mein kya kehta hai (download nahi karta)."""
     r = subprocess.run(["yt-dlp", "-4", "--proxy", "socks5://127.0.0.1:1080", "--js-runtimes", "deno", "--simulate", "--no-playlist",
-                        "--extractor-args", f"youtube:player_client={client}", "--extractor-args", "youtubepot-bgutilscript:server_home=/opt/bgutil", "-f", "bv*[height<=1080]+ba/b", "--print", "%(title)s | %(format_id)s | %(height)sp",
+                        "--extractor-args", f"youtube:player_client={client}", "-f", "bv*[height<=1080]+ba/b", "--print", "%(title)s | %(format_id)s | %(height)sp",
                         clean_url(url)], capture_output=True, text=True, timeout=180)
     return {"rc": r.returncode, "out": r.stdout[-500:], "err": r.stderr[-1500:]}
 
@@ -512,3 +549,38 @@ def egress():
         try: return subprocess.run(["curl","-s","-m","15"]+args+["https://api.ipify.org"],capture_output=True,text=True,timeout=20).stdout.strip()
         except Exception as e: return str(e)
     return {"direct": ip([]), "warp": ip(["-x","socks5h://127.0.0.1:1080"])}
+
+# --- Async jobs with REAL % progress (frontend poll karta hai) ---
+_jobs = {}
+_JOB_TOOLS = {}
+def _register_jobs():
+    _JOB_TOOLS.update({
+        "shorts": (shorts, ShortsReq), "download": (download, DlReq), "batch": (batch, BatchReq),
+        "edit": (edit, EditReq), "merge": (merge, MergeReq), "bgmusic": (bgmusic, BgReq),
+        "thumbnail": (thumbnail, UrlReq), "unshorten": (unshorten, UnshortenReq),
+        "shorten": (shorten, UrlReq), "info": (info, UrlReq)})
+_register_jobs()
+
+@app.post("/job/{tool}")
+def job_start(tool: str, body: dict):
+    if tool not in _JOB_TOOLS: raise HTTPException(404, "Tool nahi mila.")
+    jid = uuid.uuid4().hex[:12]
+    _jobs[jid] = {"status": "running", "percent": 2, "stage": "Shuru ho raha hai", "result": None, "error": None}
+    def work():
+        fn, model = _JOB_TOOLS[tool]
+        _prog.cb = lambda pct, stage: _jobs[jid].update(percent=max(_jobs[jid]["percent"], pct), stage=stage)
+        try:
+            res = fn(model(**body))
+            _jobs[jid].update(status="done", percent=100, stage="Ho gaya", result=res)
+        except HTTPException as e:
+            _jobs[jid].update(status="error", error=str(e.detail))
+        except Exception as e:
+            _jobs[jid].update(status="error", error=str(e)[:300])
+    threading.Thread(target=work, daemon=True).start()
+    return {"job_id": jid}
+
+@app.get("/job/{jid}")
+def job_status(jid: str):
+    j = _jobs.get(jid)
+    if not j: raise HTTPException(404, "Job nahi mila — server restart hua hoga, dobara try karo.")
+    return j
