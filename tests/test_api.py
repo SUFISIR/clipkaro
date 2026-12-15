@@ -13,3 +13,14 @@ def test_body_too_large(): assert c.post('/shorten',content=b'x'*70000,headers={
 def test_cors_restricted():
  r=c.get('/health',headers={'Origin':'https://evil.example'}); assert r.headers.get('access-control-allow-origin')!='*'
 def test_security_headers(): assert c.get('/health').headers.get('x-content-type-options')=='nosniff'
+
+def test_private_host_rejected():
+    assert main._public_host("http://127.0.0.1/") is False
+    assert main._public_host("http://169.254.169.254/latest/meta-data/") is False
+
+def test_shorten_rejects_non_http():
+    assert c.post('/shorten',json={'url':'ftp://example.com/file'}).status_code==400
+
+def test_file_path_traversal_rejected():
+    r=c.get('/file/000000000000/../../etc/passwd')
+    assert r.status_code in (400,404)
