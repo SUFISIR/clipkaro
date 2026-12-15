@@ -620,8 +620,10 @@ function validUrl(value){
   try{const u=new URL(value);return['https:','http:'].includes(u.protocol)}catch{return false}
 }
 function trustedFileUrl(u){
-  /* Download file sirf apne server ke /file/ raste se hi clickable hogi */
-  return SERVERS.some(s=>u.startsWith(s+'/file/'));
+  try{const p=new URL(u);if(p.protocol!=='https:')return false;
+    if(SERVERS.some(s=>u.startsWith(s+'/file/')))return true;
+    return p.hostname.endsWith('.r2.cloudflarestorage.com');
+  }catch(e){return false}
 }
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
@@ -783,7 +785,7 @@ function showFiles(id,d,link,tool){
   if(link)saveHist(link,tool||'Tool');
   const files=(d.files||[]).filter(f=>f&&typeof f.name=='string'&&typeof f.url=='string');
   let html=files.map(f=>{
-    const url=(d._api||API)+f.url;
+    const url=/^https:\/\//i.test(f.url)?f.url:(d._api||API)+f.url;
     if(!trustedFileUrl(url))return '<div class="clip">⚠️ '+esc(f.name)+' — suraksha ke kaaran link roka gaya.</div>';
     const isImg=/\.(jpg|jpeg|png|gif|webp)$/i.test(f.name),isMp3=f.name.endsWith('.mp3');
     return '<div class="clip"><b>'+esc(f.name)+'</b> · '+esc(f.size_mb)+' MB<br>'
