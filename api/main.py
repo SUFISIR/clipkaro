@@ -386,7 +386,7 @@ def _invidious_section_file(fmt, section, path):
         if size == 0: break
         off += size
     if not segs or init_end is None:
-        raise OSError("no DASH segments for section")
+        raise OSError(f"no DASH segments head={len(head)} first={head[4:8]!r} init={init_end}")
     with open(path, "wb") as fh:
         _proxy_range(fmt["url"], 0, init_end - 1, fh)
         for a, b, _t in segs:
@@ -505,7 +505,7 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section9-dash-segments", "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section10-dash-debug", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"])}
     return _health_cache
 
