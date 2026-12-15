@@ -356,3 +356,19 @@ def test_safe_http_get_connects_to_validated_ip(monkeypatch):
         assert seen == {"host": "public.example", "path": "/x?y=1"}
     finally:
         srv.shutdown()
+
+
+def test_invidious_picker_section_vs_full():
+    """Regression: 42-min video, 1080p60 file is 1.7GB. Full download must
+    skip it (cap), section download may use it (range-seek, ~19MB)."""
+    fmts = [
+        {"qualityLabel": "1080p60", "type": "video/mp4; codecs=\"avc1.64002A\"",
+         "bitrate": 6590164, "clen": 1693244478, "url": "https://x.googlevideo.com/v"},
+        {"qualityLabel": "1080p60", "type": "video/mp4; codecs=\"av01.0.09M.08\"",
+         "bitrate": 4129357, "clen": 905545478, "url": "https://x.googlevideo.com/v2"},
+        {"qualityLabel": "720p60", "type": "video/mp4; codecs=\"avc1.4D4020\"",
+         "bitrate": 3521290, "clen": 950359778, "url": "https://x.googlevideo.com/v3"},
+    ]
+    assert main._pick_invidious_video(fmts, 1080, section=(60, 85))["clen"] == 1693244478
+    full = main._pick_invidious_video(fmts, 1080)
+    assert full["clen"] <= 1_024_000_000  # never the 1.7GB file

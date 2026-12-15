@@ -306,7 +306,25 @@ def yt_id(url):
         vid = m.group(1) if m else (_pq(p.query).get("v") or [None])[0]
     return vid if vid and re.fullmatch(r"[A-Za-z0-9_-]{11}", vid) else None
 
-def invidious_fetch(url, d, height=1080, name="source", audio_only=False):
+def _pick_invidious_video(fmts, height, section=None):
+    """Highest mp4 at/under height, preferring avc1 (fast decode/copy on the
+    free CPU) over av01. Without a section the whole file is downloaded, so
+    only formats that fit the download cap are eligible — picking a 1.7GB
+    1080p60 file for a long video used to fail instantly with 'file too big'
+    and surface as a generic bot-wall error."""
+    def hgt(f):
+        m = re.match(r"(\d+)p", f.get("qualityLabel") or "")
+        return int(m.group(1)) if m else 0
+    videos = [f for f in fmts if (f.get("type") or "").startswith("video/mp4")
+              and f.get("url") and 0 < hgt(f) <= height]
+    if not section:
+        videos = [f for f in videos
+                  if int(f.get("clen") or f.get("contentLength") or 0) <= 1_024_000_000]
+    if not videos: return None
+    return max(videos, key=lambda f: (hgt(f), "avc1" in (f.get("type") or ""),
+                                       -int(f.get("bitrate") or 0)))
+
+def invidious_fetch(url, d, height=1080, name="source", audio_only=False, section=None):
     """YouTube bot-wall fallback: Invidious instance se stream lekar download.
     Instance list, API replies and stream URLs are all third-party controlled,
     so every fetch goes through the pinned, redirect-validating safe fetcher
@@ -328,9 +346,6 @@ def invidious_fetch(url, d, height=1080, name="source", audio_only=False):
                 f"{inst.rstrip('/')}/api/v1/videos/{vid}?fields=title,adaptiveFormats",
                 timeout=30, max_bytes=2_000_000))
             fmts = info.get("adaptiveFormats") or []
-            def hgt(f):
-                m = re.match(r"(\d+)p", f.get("qualityLabel") or "")
-                return int(m.group(1)) if m else 0
             audios = [f for f in fmts if (f.get("type") or "").startswith("audio/mp4") and f.get("url")]
             audio = max(audios, key=lambda f: int(f.get("bitrate") or 0), default=None)
             if not audio: continue
@@ -341,28 +356,49 @@ def invidious_fetch(url, d, height=1080, name="source", audio_only=False):
                 run(["ffmpeg", "-y", "-i", tmp, "-c:a", "libmp3lame", "-q:a", "0", out])
                 os.remove(tmp)
                 return out
-            videos = [f for f in fmts if (f.get("type") or "").startswith("video/mp4") and f.get("url") and 0 < hgt(f) <= height]
-            if not videos: continue
-            video = max(videos, key=hgt)
-            print(f"Invidious fallback {inst} {hgt(video)}p", flush=True)
-            vp, ap = os.path.join(d, "tmp-v.mp4"), os.path.join(d, "tmp-a.m4a")
-            _safe_download(video["url"], vp, max_bytes=1_024_000_000)
-            _safe_download(audio["url"], ap, max_bytes=512_000_000)
+            video = _pick_invidious_video(fmts, height, section)
+            if not video: continue
+            print(f"Invidious fallback {inst} {video.get('qualityLabel')} section={section}", flush=True)
             out = os.path.join(d, name + ".mp4")
-            run(["ffmpeg", "-y", "-i", vp, "-i", ap, "-c", "copy", "-movflags", "+faststart", out])
-            os.remove(vp); os.remove(ap)
+            if section:
+                # Only the requested seconds: ffmpeg input-seeking issues HTTP
+                # range requests against googlevideo, so a 25s clip from a
+                # 42-min video moves ~19MB instead of the full 1.7GB file.
+                # Stream URLs are third-party controlled: only allow the
+                # googlevideo CDN host ffmpeg will talk to directly.
+                for f in (video, audio):
+                    host = (urlparse(f["url"]).hostname or "").lower()
+                    if not host.endswith(".googlevideo.com"):
+                        raise OSError(f"unexpected stream host {host}")
+                s, e = section
+                _set_prog(10, "Clip ka hissa download ho raha hai")
+                run(["ffmpeg", "-y", "-ss", str(s), "-to", str(e), "-i", video["url"],
+                     "-ss", str(s), "-to", str(e), "-i", audio["url"],
+                     "-c", "copy", "-movflags", "+faststart", out], timeout=300)
+            else:
+                vp, ap = os.path.join(d, "tmp-v.mp4"), os.path.join(d, "tmp-a.m4a")
+                _safe_download(video["url"], vp, max_bytes=1_024_000_000)
+                _safe_download(audio["url"], ap, max_bytes=512_000_000)
+                run(["ffmpeg", "-y", "-i", vp, "-i", ap, "-c", "copy", "-movflags", "+faststart", out])
+                os.remove(vp); os.remove(ap)
             if os.path.getsize(out) > 10000: return out
         except Exception as e:
             print("Invidious fail", inst, str(e)[:150], flush=True)
     raise HTTPException(502, "YouTube ne server ko bot samajh kar roka — thodi der baad try karo, ya chat mein link bhejo.")
 
-def fetch(url, d, height=1080, name="source"):
+def fetch(url, d, height=1080, name="source", section=None):
     height = min(max(int(height or 1080), 144), 2160)
+    extra = ["-f", f"bv*[height<={height}]+ba/b[height<={height}]/b", "--merge-output-format", "mp4",
+             "-o", os.path.join(d, name + ".%(ext)s")]
+    if section:
+        # Download only the requested seconds, not the whole (possibly
+        # hour-long) source — full download blew the size cap / free CPU.
+        extra += ["--download-sections", f"*{section[0]}-{section[1]}",
+                  "--force-keyframes-at-cuts"]
     try:
-        ytdlp(url, d, ["-f", f"bv*[height<={height}]+ba/b[height<={height}]/b", "--merge-output-format", "mp4",
-                       "-o", os.path.join(d, name + ".%(ext)s")])
+        ytdlp(url, d, extra)
     except HTTPException:
-        if yt_id(url): return invidious_fetch(url, d, height, name)
+        if yt_id(url): return invidious_fetch(url, d, height, name, section=section)
         raise
     v = [p for p in glob.glob(d + "/" + name + ".*") if not p.endswith((".part",))]
     if not v: raise HTTPException(400, "Video download nahi hui.")
@@ -398,17 +434,32 @@ def health():
 def shorts(req: ShortsReq):
     guard_url(req.url)
     job, d = _make_job_dir()
-    src = fetch(req.url, d, req.quality)
+    req.part = min(max(req.part, 10), 180)  # YouTube Shorts max 3 min
+    s_req, e_req = secs(req.start), secs(req.end)
+    if s_req is not None and e_req is not None:
+        if e_req <= s_req: raise HTTPException(400, "End time start se bada rakho.")
+        if e_req - s_req > 180: raise HTTPException(400, "Shorts clip zyada se zyada 3 minute (180s) ki hogi.")
+        section = (s_req, e_req)
+    elif s_req is not None:
+        section = (s_req, s_req + 180)
+    elif e_req is not None:
+        if e_req > 180: raise HTTPException(400, "Shorts clip zyada se zyada 3 minute (180s) ki hogi.")
+        section = (0, e_req)
+    else:
+        section = None
+    src = fetch(req.url, d, req.quality, section=section)
     dur = float(run(["ffprobe", "-v", "quiet", "-show_entries", "format=duration",
                      "-of", "csv=p=0", src]).stdout.strip() or 0)
-    req.part = min(max(req.part, 10), 180)  # YouTube Shorts max 3 min
-    s, e = secs(req.start) or 0, secs(req.end) or dur
-    if s < 0 or e <= s: raise HTTPException(400, "End time start se bada rakho.")
-    if (req.start or req.end) and e - s > 180: raise HTTPException(400, "Shorts clip zyada se zyada 3 minute (180s) ki hogi.")
-    if dur and s >= dur: raise HTTPException(400, "Start time video ki length se bahar hai.")
-    spans = [(s, e)] if (req.start or req.end) else \
-        [(s + i * req.part, min(s + (i + 1) * req.part, e)) for i in range(int((e - s + req.part - 1) // req.part))][:10]
-    vf = ("scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1")
+    if section:
+        # Source file already starts at section[0]; spans are relative to it.
+        if dur < 1: raise HTTPException(400, "Start time video ki length se bahar hai.")
+        spans = [(0, min(section[1] - section[0], dur))]
+    else:
+        s, e = 0, dur
+        spans = [(s + i * req.part, min(s + (i + 1) * req.part, e))
+                 for i in range(int((e - s + req.part - 1) // req.part))][:10]
+    _prog.duration = sum(b - a for a, b in spans)
+    vf = ("fps=30,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1")
     for i, (a, b) in enumerate(spans, 1):
         run(["ffmpeg", "-y", "-ss", str(a), "-to", str(b), "-i", src, "-vf", vf,
              "-c:v", "libx264", "-crf", "24", "-preset", "ultrafast", "-threads", "1", "-maxrate", "4M",
