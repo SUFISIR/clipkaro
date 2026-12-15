@@ -84,7 +84,15 @@ def run(cmd, timeout=600):
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
     lines = []
     import signal as _sig2
-    _timer = threading.Timer(timeout, lambda: (os.killpg(proc.pid, _sig2.SIGKILL) if proc.poll() is None else None))
+    timed_out = threading.Event()
+    def _kill_on_deadline():
+        if proc.poll() is None:
+            timed_out.set()
+            try: os.killpg(proc.pid, _sig2.SIGKILL)
+            except Exception:
+                try: proc.kill()
+                except Exception: pass
+    _timer = threading.Timer(timeout, _kill_on_deadline)
     _timer.daemon=True; _timer.start()
     try:
         for line in proc.stdout:
@@ -96,11 +104,13 @@ def run(cmd, timeout=600):
                 if t:
                     cur = int(t.group(1))*3600 + int(t.group(2))*60 + float(t.group(3))
                     _set_prog(80 + 19 * min(cur / _prog.duration, 1), "Video ban raha hai")
-        proc.wait(timeout=30); _timer.cancel()
+        proc.wait(timeout=30)
     except subprocess.TimeoutExpired:
-        import signal as _sig
-        try: os.killpg(proc.pid, _sig.SIGKILL)
-        except Exception: proc.kill()
+        _kill_on_deadline()
+        proc.wait(timeout=5)
+    finally:
+        _timer.cancel()
+    if timed_out.is_set():
         raise HTTPException(504, "Kaam mein bahut time laga — chhota link/part try karo.")
     class R: pass
     r = R(); r.returncode = proc.returncode; r.stdout = "".join(lines); r.stderr = ""
@@ -284,7 +294,7 @@ def _public_host(u):
         for info in socket.getaddrinfo(h, None):
             ip=ipaddress.ip_address(info[4][0])
             bad=[ipaddress.ip_network(n) for n in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8","169.254.0.0/16","0.0.0.0/8","::1/128","fc00::/7","fe80::/10")]
-            if any(ip in n for n in bad) or ip.is_loopback or ip.is_link_local or ip.is_multicast: return False
+            if (any(ip in n for n in bad) or not ip.is_global or ip.is_loopback or ip.is_link_local or ip.is_multicast): return False
     except Exception: return False
     return True
 def _maybe_url(v):
@@ -385,7 +395,10 @@ def unshorten(req: UnshortenReq):
 
 # --- Extra tools: batch, thumbnail, edit, merge, bg music, shortener, speed ---
 def _job():
-    job = uuid.uuid4().hex[:12]; d = os.path.join(ROOT, job); os.makedirs(d); return job, d
+    job = uuid.uuid4().hex[:12]
+    d = os.path.join(ROOT, job)
+    os.makedirs(d, mode=0o700, exist_ok=False)
+    return job, d
 
 @app.post("/batch")
 def batch(req: BatchReq):
@@ -466,7 +479,10 @@ def edit(req: EditReq):
     os.remove(src); return listing(d, job)
 
 def _has_audio(src):
-    r=subprocess.run(["ffprobe","-v","quiet","-select_streams","a","-show_entries","stream=index","-of","csv=p=0",src],capture_output=True,text=True)
+    try:
+        r=subprocess.run(["ffprobe","-v","quiet","-select_streams","a","-show_entries","stream=index","-of","csv=p=0",src],capture_output=True,text=True,timeout=15)
+    except subprocess.TimeoutExpired:
+        raise HTTPException(504, "Media jaanch mein time lag gaya — dobara try karo.")
     return bool(r.stdout.strip())
 def _norm(src, d, name):
     out = os.path.join(d, name + ".mp4")
@@ -520,16 +536,9 @@ def _db():
     return c
 @app.post("/shorten")
 def shorten(req: UrlReq):
-    url = req.url.strip()
-    if len(url) > 2048 or not url.startswith(("http://", "https://")):
-        raise HTTPException(400, "Sahi link daalo (http/https se shuru).")
+    url = guard_url(req.url)
     from urllib.parse import urlparse as _up
     pp = _up(url)
-    if pp.username or pp.password:
-        raise HTTPException(400, "Password wala link short nahi hoga.")
-    _h = (pp.hostname or "").lower()
-    if not _h or _h == "localhost" or _h.endswith((".local", ".internal")) or re.fullmatch(r"(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.)[\d.]+", _h):
-        raise HTTPException(400, "Private/local address ka chhota link nahi banega.")
     if re.search(r"\.(exe|apk|scr|bat|msi)(\?|$)", url, re.I):
         raise HTTPException(400, "Program file wala link short nahi hoga (abuse rokne ke liye).")
     c = _db()
