@@ -512,10 +512,10 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section19-health-pot", "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section20-pot-stderr", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"]),
                          "node": ver(["node", "--version"]),
-                         "pot": ver(["node", "/opt/bgutil/server/build/generate_once.js", "--version"])}
+                         "pot": (lambda r: (r.stdout + r.stderr).strip()[:200])(subprocess.run(["node", "/opt/bgutil/server/build/generate_once.js", "--version"], capture_output=True, text=True, timeout=20))}
     return _health_cache
 
 @app.post("/shorts")
