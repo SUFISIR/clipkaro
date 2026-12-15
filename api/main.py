@@ -18,15 +18,48 @@ def secs(t):
     p = [float(x) for x in t.strip().split(":")]
     return sum(v * 60 ** i for i, v in enumerate(reversed(p)))
 
+def clean_url(url):
+    # YouTube share params (?is=, ?si=, feature=) hatao — kabhi extractor atakta hai
+    from urllib.parse import urlparse, parse_qs, urlencode
+    p = urlparse(url.strip())
+    if "youtube" in (p.hostname or "") or (p.hostname or "").endswith("youtu.be"):
+        keep = {k: v for k, v in parse_qs(p.query).items() if k in ("v", "list", "t")}
+        return p._replace(query=urlencode(keep, doseq=True)).geturl()
+    return url.strip()
+
+YT_ARGS = ["-4", "--js-runtimes", "deno,node",
+           "--extractor-args", "youtube:player_client=default,mweb;getpot_bgutil_baseurl=http://127.0.0.1:4416"]
+YT_FALLBACK = ["-4", "--js-runtimes", "deno,node",
+               "--extractor-args", "youtube:player_client=tv,android_vr,web_safari,mweb;getpot_bgutil_baseurl=http://127.0.0.1:4416"]
+
 def run(cmd, timeout=600):
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
-    if r.returncode: raise HTTPException(400, "Video nahi mili — link check karo, private/login wali video nahi chalegi.")
+    if r.returncode:
+        err = (r.stderr or r.stdout or "").strip().splitlines()
+        last = err[-1][:300] if err else ""
+        print("CMD FAIL:", cmd[0], last, flush=True)
+        if "Sign in to confirm" in last or "not a bot" in last:
+            raise HTTPException(502, "YouTube ne server ko bot samajh kar roka — thodi der baad phir try karo, ya chat mein link bhejo.")
+        if "Private video" in last or "login" in last.lower():
+            raise HTTPException(400, "Ye private/login wali video hai — nahi chalegi.")
+        raise HTTPException(400, f"Video nahi mili — link check karo. ({last})" if last else "Video nahi mili — link check karo.")
     return r
 
+def ytdlp(url, d, extra):
+    url = clean_url(url)
+    base = ["yt-dlp", "-N", "8", "--http-chunk-size", "10M", "--retries", "10",
+            "--fragment-retries", "10", "--no-playlist"] + extra
+    try:
+        return run(base + YT_ARGS + [url])
+    except HTTPException as e:
+        if "youtube" not in url and "youtu.be" not in url: raise
+        print("YT retry fallback clients:", e.detail, flush=True)
+        for p in glob.glob(d + "/*"): os.remove(p)
+        return run(base + YT_FALLBACK + [url])
+
 def fetch(url, d):
-    run(["yt-dlp", "-N", "8", "--http-chunk-size", "10M", "--retries", "10", "--fragment-retries", "10",
-         "-f", "bv*+ba/b", "--merge-output-format", "mp4", "--no-playlist",
-         "-o", os.path.join(d, "source.%(ext)s"), url])
+    ytdlp(url, d, ["-f", "bv*+ba/b", "--merge-output-format", "mp4",
+                   "-o", os.path.join(d, "source.%(ext)s")])
     v = [p for p in glob.glob(d + "/source.*") if not p.endswith((".part",))]
     if not v: raise HTTPException(400, "Video download nahi hui.")
     return v[0]
@@ -39,7 +72,12 @@ def listing(d, job):
     return {"files": files}
 
 @app.get("/health")
-def health(): return {"ok": True}
+def health():
+    def ver(c):
+        try: return subprocess.run(c, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
+        except Exception: return None
+    return {"ok": True, "yt_dlp": ver(["yt-dlp", "--version"]),
+            "deno": ver(["deno", "--version"]), "node": ver(["node", "--version"])}
 
 @app.post("/shorts")
 def shorts(req: ShortsReq):
@@ -67,8 +105,8 @@ def download(req: DlReq):
     if not req.url.startswith("http"): raise HTTPException(400, "Sahi link daalo.")
     job = uuid.uuid4().hex[:12]; d = os.path.join(ROOT, job); os.makedirs(d)
     if req.type == "audio":
-        run(["yt-dlp", "-N", "8", "--http-chunk-size", "10M", "--retries", "10", "-x", "--audio-format", "mp3", "--audio-quality", "0", "--no-playlist",
-             "-o", os.path.join(d, "out-audio.%(ext)s"), req.url])
+        ytdlp(req.url, d, ["-x", "--audio-format", "mp3", "--audio-quality", "0",
+                           "-o", os.path.join(d, "out-audio.%(ext)s")])
     else:
         src = fetch(req.url, d)
         shutil.move(src, os.path.join(d, "out-video" + os.path.splitext(src)[1]))
