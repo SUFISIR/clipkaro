@@ -265,6 +265,37 @@ main{padding-top:34px;padding-bottom:48px}
  .compact-disclosure .feature-grid{grid-template-columns:1fr}
 }
 
+
+/* One-link-first homepage layout */
+.tools-container{padding:10px}
+.tools-container>.tool-panel:first-child{padding:20px 18px 8px}
+.tools-container>.tool-panel:first-child h2{font-size:18px;margin-bottom:5px}
+.tools-container>.tool-panel:first-child .description{margin-bottom:12px;font-size:11px}
+#ctx:empty{display:none}
+#ctx .clip{margin:12px 0 4px;padding:13px;border-radius:14px}
+#ctx .chips{margin-top:11px}
+#ctx .chips button{font-size:12px;padding:10px 12px;min-height:42px}
+#serverStatus{margin-top:8px;font-size:10px;min-height:15px}
+.all-tools{margin:8px 8px 4px;border:1px solid var(--border);border-radius:13px;background:var(--surface2);overflow:hidden}
+.all-tools>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;padding:13px 15px;min-height:46px;cursor:pointer;font-size:12px;font-weight:700}
+.all-tools>summary::-webkit-details-marker{display:none}
+.all-tools>summary:after{content:'+';font-size:18px;color:#a88aff}
+.all-tools[open]>summary:after{content:'−'}
+.all-tools>summary span{font-weight:500;color:var(--muted)}
+.all-tools .tabs{margin:0 8px 8px;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:6px}
+.all-tools .tab{min-height:42px;font-size:11px;padding:9px 5px}
+#downloadPanel{padding-top:18px}
+#downloadPanel>.description{margin-bottom:14px}
+@media(max-width:640px){
+ .tools-container{margin-top:20px;padding:7px;border-radius:18px}
+ .tools-container>.tool-panel:first-child{padding:17px 10px 7px}
+ .all-tools{margin:7px 6px 3px}
+ .all-tools>summary{padding:12px 13px}
+ #ctx .clip{padding:11px}
+ #ctx .chips{gap:7px}
+ #ctx .chips button{font-size:11px;padding:9px 10px;min-height:40px}
+ #downloadPanel{padding:17px 10px}
+}
 </style>
 </head>
 <body>
@@ -297,22 +328,19 @@ main{padding-top:34px;padding-bottom:48px}
 <p class="server-status" id="serverStatus" role="status"><span class="sdot" aria-hidden="true"></span><span id="serverStatusText">Server check ho raha hai…</span></p>
 </div>
 
-<div class="tabs" role="tablist" aria-label="Tools" id="tablist">
+<details class="all-tools"><summary>Browse all tools <span>6 tools</span></summary><div class="tabs" role="tablist" aria-label="Tools" id="tablist">
 <button type="button" role="tab" id="tab-download" aria-selected="true" aria-controls="downloadPanel" class="tab active" onclick="switchTool('download')"><i data-lucide="download"></i> Video Downloader</button>
 <button type="button" role="tab" id="tab-short" aria-selected="false" aria-controls="shortPanel" class="tab" tabindex="-1" onclick="switchTool('short')"><i data-lucide="link-2"></i> Link Shortener</button>
 <button type="button" role="tab" id="tab-shorts" aria-selected="false" aria-controls="shortsPanel" class="tab" tabindex="-1" onclick="switchTool('shorts')"><i data-lucide="scissors"></i> Shorts Banao</button>
 <button type="button" role="tab" id="tab-check" aria-selected="false" aria-controls="checkPanel" class="tab" tabindex="-1" onclick="switchTool('check')"><i data-lucide="shield-check"></i> Link Check</button>
 <button type="button" role="tab" id="tab-edit" aria-selected="false" aria-controls="editPanel" class="tab" tabindex="-1" onclick="switchTool('edit')"><i data-lucide="wand-2"></i> Edit Tools</button>
 <button type="button" role="tab" id="tab-more" aria-selected="false" aria-controls="morePanel" class="tab" tabindex="-1" onclick="switchTool('more')"><i data-lucide="layout-grid"></i> More</button>
-</div>
+</div></details>
 
-<div class="tool-panel" id="downloadPanel" role="tabpanel" aria-labelledby="tab-download">
+<div class="tool-panel" id="downloadPanel" role="tabpanel" aria-labelledby="tab-download" hidden>
 <h2>Download your video</h2>
-<p class="description">Paste a supported public video URL to get started. Instagram, X, Facebook, TikTok, YouTube — 1752 websites.</p>
+<p class="description">Your pasted link is ready. Choose format and quality, then process it.</p>
 <form id="downloadForm">
-<div class="url-box"><i data-lucide="link"></i>
-<input id="videoUrl" type="url" aria-label="Video URL" placeholder="Paste your video URL here...">
-<button type="button" class="paste-btn" onclick="pasteUrl('videoUrl')">Paste</button></div>
 <div class="options">
 <div class="option"><label for="format">FORMAT</label>
 <select id="format" onchange="formatOpts()"><option value="mp4">MP4 Video</option><option value="mp3">MP3 Audio</option></select></div>
@@ -572,6 +600,8 @@ function switchTool(tool,focus){
     $('tab-'+t).tabIndex=on?0:-1;
     $(t=='short'?'shortPanel':t+'Panel').hidden=!on;
   });
+  const target={download:'videoUrl',short:'longUrl',shorts:'surl',check:'uurl',edit:'eurl',more:'thurl'}[tool];
+  if(target&&$('mainLink').value.trim()&&!$(target).value.trim())$(target).value=$('mainLink').value.trim();
   if(focus)$('tab-'+tool).focus();
 }
 $('tablist').addEventListener('keydown',e=>{
@@ -772,7 +802,7 @@ function clearMainLink(){$('mainLink').value='';detect();$('mainLink').focus()}
 function detect(){
   const link=$('mainLink').value.trim(),ctx=$('ctx');
   $('clearMain').hidden=!link;
-  if(!link){ctx.innerHTML='';return}
+  if(!link){ctx.innerHTML='';TABS.forEach(t=>$(t=='short'?'shortPanel':t+'Panel').hidden=true);return}
   if(/\s/.test(link)||!/\.[a-z]{2,}(\/|\?|#|$)/i.test(link)){
     ctx.innerHTML='<div class="clip">⚠️ Ye poora link nahi lagta — <b>https://</b> se shuru hone wala poora link paste karo, phir options aayenge.</div>';return}
   let host='';try{host=new URL(link.startsWith('http')?link:'https://'+link).hostname.replace(/^www\./,'')}catch(e){}
@@ -819,7 +849,7 @@ function editOpts(){const a=$('eaction').value;$('optSpeed').hidden=a!='speed';$
 
 /* ===== Tools ===== */
 async function processVideo(){
-  const url=$('videoUrl').value.trim(),btn=$('downloadBtn');
+  const url=($('videoUrl').value.trim()||$('mainLink').value.trim()),btn=$('downloadBtn');
   if(!validUrl(url)){showResult('videoResult','Please enter a valid video URL.',true);return}
   const mp3=$('format').value=='mp3';
   busy(btn,true,'Processing...');loading('videoResult');
