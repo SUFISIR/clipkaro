@@ -415,3 +415,11 @@ def probe(url: str, client: str = "tv,android_vr,default"):
                         "--extractor-args", f"youtube:player_client={client}", "-f", "bv*[height<=1080]+ba/b", "--print", "%(title)s | %(format_id)s | %(height)sp",
                         clean_url(url)], capture_output=True, text=True, timeout=180)
     return {"rc": r.returncode, "out": r.stdout[-500:], "err": r.stderr[-1500:]}
+
+
+@app.get("/egress")
+def egress():
+    def ip(args):
+        try: return subprocess.run(["curl","-s","-m","15"]+args+["https://api.ipify.org"],capture_output=True,text=True,timeout=20).stdout.strip()
+        except Exception as e: return str(e)
+    return {"direct": ip([]), "warp": ip(["-x","socks5h://127.0.0.1:1080"])}
