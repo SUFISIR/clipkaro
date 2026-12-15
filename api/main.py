@@ -46,9 +46,18 @@ class UrlReq(BaseModel):
     url: str
 
 def secs(t):
-    if not t: return None
-    p = [float(x) for x in t.strip().split(":")]
-    return sum(v * 60 ** i for i, v in enumerate(reversed(p)))
+    if t is None or t == "": return None
+    try:
+        parts = t.strip().split(":")
+        if not 1 <= len(parts) <= 3 or any(not re.fullmatch(r"\\d+(?:\\.\\d+)?", x) for x in parts):
+            raise ValueError
+        values = [float(x) for x in parts]
+        value = sum(v * 60 ** i for i, v in enumerate(reversed(values)))
+        if not __import__("math").isfinite(value) or value < 0:
+            raise ValueError
+        return value
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Time sahi format mein daalo (jaise 1:25 ya 00:01:25).")
 
 def clean_url(url):
     # YouTube share params (?is=, ?si=, feature=) hatao — kabhi extractor atakta hai
@@ -222,7 +231,7 @@ def shorts(req: ShortsReq):
                      "-of", "csv=p=0", src]).stdout.strip() or 0)
     req.part = min(max(req.part, 10), 180)  # YouTube Shorts max 3 min
     s, e = secs(req.start) or 0, secs(req.end) or dur
-    if e <= s: raise HTTPException(400, "End time start se bada rakho.")
+    if s < 0 or e <= s: raise HTTPException(400, "End time start se bada rakho.")
     if (req.start or req.end) and e - s > 180: raise HTTPException(400, "Shorts clip zyada se zyada 3 minute (180s) ki hogi.")
     if dur and s >= dur: raise HTTPException(400, "Start time video ki length se bahar hai.")
     spans = [(s, e)] if (req.start or req.end) else \
@@ -259,7 +268,11 @@ def download(req: DlReq):
 
 @app.get("/file/{job}/{name:path}")
 def file(job: str, name: str):
-    base = os.path.realpath(os.path.join(ROOT, os.path.basename(job)))
+    if not re.fullmatch(r"[a-f0-9]{12}", job):
+        raise HTTPException(404, "File nahi mila.")
+    if not name or "\\\\" in name or any(part in ("", ".", "..") for part in name.split("/")):
+        raise HTTPException(400, "Galat file path.")
+    base = os.path.realpath(os.path.join(ROOT, job))
     p = os.path.realpath(os.path.join(base, name))
     if os.path.commonpath([base, p]) != base: raise HTTPException(400, "Galat path.")
     if not os.path.exists(p): raise HTTPException(404, "File gayab hai, dobara banao.")
@@ -287,16 +300,29 @@ def _kind(u):
     if h in SHORTENERS: return "shortener"
     return "site"
 def _public_host(u):
-    """SSRF guard: private/local address par server se request mat bhejo."""
-    h=_host(u)
-    if not h or h in ("localhost",) or h.endswith((".local",".internal")): return False
+    """Reject local, reserved and non-web destinations before server-side requests."""
     try:
-        for info in socket.getaddrinfo(h, None):
-            ip=ipaddress.ip_address(info[4][0])
-            bad=[ipaddress.ip_network(n) for n in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8","169.254.0.0/16","0.0.0.0/8","::1/128","fc00::/7","fe80::/10")]
-            if (any(ip in n for n in bad) or not ip.is_global or ip.is_loopback or ip.is_link_local or ip.is_multicast): return False
-    except Exception: return False
-    return True
+        parsed = urlparse(u)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return False
+        if parsed.username or parsed.password:
+            return False
+        port = parsed.port
+        if port is not None and port not in (80, 443):
+            return False
+        h = parsed.hostname.rstrip(".").lower()
+        if h == "localhost" or h.endswith((".localhost", ".local", ".internal", ".home", ".lan")):
+            return False
+        # Literal IPs are checked directly; DNS names must resolve exclusively to public IPs.
+        try:
+            addresses = [ipaddress.ip_address(h)]
+        except ValueError:
+            addresses = [ipaddress.ip_address(info[4][0]) for info in socket.getaddrinfo(h, None, type=socket.SOCK_STREAM)]
+        if not addresses:
+            return False
+        return all(ip.is_global and not (ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_private or ip.is_reserved or ip.is_unspecified) for ip in addresses)
+    except (ValueError, OSError, socket.gaierror):
+        return False
 def _maybe_url(v):
     v=unquote((v or "").strip())
     if v.startswith(("http://","https://")): return v
@@ -455,7 +481,9 @@ def thumbnail(req: UrlReq):
 def edit(req: EditReq):
     job, d = _job(); src = fetch(req.url, d, 1080)
     a, b = secs(req.start), secs(req.end)
-    pre = (["-ss", str(a)] if a else []) + (["-to", str(b)] if b else [])
+    if a is not None and b is not None and b <= a:
+        raise HTTPException(400, "End time start se bada rakho.")
+    pre = (["-ss", str(a)] if a else []) + (["-to", str(b)] if b is not None else [])
     enc = ["-c:v", "libx264", "-crf", "24", "-preset", "ultrafast", "-threads", "1",
            "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart"]
     if req.action == "speed":
@@ -627,6 +655,8 @@ def job_start(tool: str, body: dict):
 
 @app.get("/job/{jid}")
 def job_status(jid: str):
+    if not re.fullmatch(r"[a-f0-9]{12}", jid):
+        raise HTTPException(404, "Job nahi mila.")
     j = _jobs.get(jid)
     if not j: raise HTTPException(404, "Job nahi mila — server restart hua hoga, dobara try karo.")
     return j
