@@ -215,12 +215,14 @@ def guard_url(url):
     if pp.username or pp.password: raise HTTPException(400, "Password wala link nahi chalega.")
     if not _public_host(url): raise HTTPException(400, "Private/local address wala link nahi chalega.")
     return url
-YT_ARGS = ["-4", "--proxy", "socks5://127.0.0.1:1080", "--js-runtimes", "deno",
-           "--extractor-args", "youtube:player_client=mweb",
-           "--extractor-args", "youtubepot-bgutilscript:server_home=/opt/bgutil/server"]
-YT_FALLBACK = ["-4", "--js-runtimes", "deno",
-               "--extractor-args", "youtube:player_client=mweb,tv",
-               "--extractor-args", "youtubepot-bgutilscript:server_home=/opt/bgutil/server"]
+_POT = ["--extractor-args", "youtubepot-bgutilscript:server_home=/opt/bgutil/server"]
+def _yt_args(client, proxy=False):
+    a = ["-4", "--js-runtimes", "deno", "--extractor-args", f"youtube:player_client={client}"] + _POT
+    return (["--proxy", "socks5://127.0.0.1:1080"] + a) if proxy else a
+YT_ATTEMPTS = [_yt_args("mweb", proxy=True), _yt_args("mweb"), _yt_args("web_safari"),
+               _yt_args("ios"), _yt_args("android_vr"), _yt_args("tv_embedded")]
+YT_ARGS = YT_ATTEMPTS[0]
+YT_FALLBACK = YT_ATTEMPTS[1]
 
 _prog = threading.local()
 def _set_prog(pct, stage):
@@ -287,13 +289,15 @@ def ytdlp(url, d, extra, playlist=False):
     base = ["yt-dlp", "--newline", "-N", "8", "--http-chunk-size", "10M", "--retries", "10",
             "--fragment-retries", "10", "--socket-timeout", "30",
             "--max-filesize", os.environ.get("CLIPKARO_MAX_FILESIZE", "1024M")] + ([] if playlist else ["--no-playlist"]) + extra
-    try:
-        return run(base + YT_ARGS + [url])
-    except HTTPException as e:
-        if "youtube" not in url and "youtu.be" not in url: raise
-        print("YT retry fallback clients:", e.detail, flush=True)
-        for p in glob.glob(d + "/*"): os.remove(p)
-        return run(base + YT_FALLBACK + [url])
+    attempts = YT_ATTEMPTS if ("youtube" in url or "youtu.be" in url) else [YT_ARGS]
+    last = None
+    for args in attempts:
+        try:
+            return run(base + args + [url])
+        except HTTPException as e:
+            last = e
+            for p in glob.glob(d + "/*"): os.remove(p)
+    raise last
 
 def yt_id(url):
     from urllib.parse import urlparse as _u, parse_qs as _pq
@@ -512,7 +516,7 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section20-pot-stderr", "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section21-client-loop", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"]),
                          "node": ver(["node", "--version"]),
                          "pot": (lambda r: (r.stdout + r.stderr).strip()[:200])(subprocess.run(["node", "/opt/bgutil/server/build/generate_once.js", "--version"], capture_output=True, text=True, timeout=20))}
@@ -1069,7 +1073,7 @@ def speeddata(mb: int = 5):
 def info(req: UrlReq):
     url = clean_url(guard_url(req.url))
     last_err = ""
-    for args in (YT_ARGS, YT_FALLBACK):
+    for args in YT_ATTEMPTS:
         try:
             r = run(["yt-dlp", "-J", "--flat-playlist", "--playlist-end", "5"] + args + [url], timeout=90)
             j = json.loads(r.stdout)
