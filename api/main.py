@@ -1,7 +1,7 @@
-import os, re, shutil, subprocess, uuid, glob
+import os, re, shutil, subprocess, uuid, glob, json, secrets, string
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response, RedirectResponse
 from pydantic import BaseModel
 
 app = FastAPI(title="ClipKaro API")
@@ -9,9 +9,19 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 ROOT = "/tmp/clipkaro"; os.makedirs(ROOT, exist_ok=True)
 
 class ShortsReq(BaseModel):
-    url: str; start: str | None = None; end: str | None = None; part: int = 180
+    url: str; start: str | None = None; end: str | None = None; part: int = 180; quality: int = 1080
 class DlReq(BaseModel):
-    url: str; type: str = "video"
+    url: str; type: str = "video"; quality: int = 1080; bitrate: int = 320; playlist: bool = False
+class BatchReq(BaseModel):
+    urls: list[str]; type: str = "video"; quality: int = 1080; bitrate: int = 320
+class EditReq(BaseModel):
+    url: str; action: str; speed: float = 2.0; start: str | None = None; end: str | None = None
+class MergeReq(BaseModel):
+    url1: str; url2: str
+class BgReq(BaseModel):
+    url: str; music_url: str; volume: float = 0.3
+class UrlReq(BaseModel):
+    url: str
 
 def secs(t):
     if not t: return None
@@ -28,9 +38,9 @@ def clean_url(url):
     return url.strip()
 
 YT_ARGS = ["-4", "--js-runtimes", "deno",
-           "--extractor-args", "youtube:player_client=default,mweb;getpot_bgutil_baseurl=http://127.0.0.1:4416"]
+           "--extractor-args", "youtube:player_client=tv,android_vr,default"]
 YT_FALLBACK = ["-4", "--js-runtimes", "deno",
-               "--extractor-args", "youtube:player_client=tv,android_vr,web_safari,mweb;getpot_bgutil_baseurl=http://127.0.0.1:4416"]
+               "--extractor-args", "youtube:player_client=web_safari,mweb,ios"]
 
 def run(cmd, timeout=600):
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -45,10 +55,10 @@ def run(cmd, timeout=600):
         raise HTTPException(400, f"Video nahi mili — link check karo. ({last})" if last else "Video nahi mili — link check karo.")
     return r
 
-def ytdlp(url, d, extra):
+def ytdlp(url, d, extra, playlist=False):
     url = clean_url(url)
     base = ["yt-dlp", "-N", "4", "--http-chunk-size", "10M", "--retries", "10",
-            "--fragment-retries", "10", "--no-playlist"] + extra
+            "--fragment-retries", "10"] + ([] if playlist else ["--no-playlist"]) + extra
     try:
         return run(base + YT_ARGS + [url])
     except HTTPException as e:
@@ -57,18 +67,19 @@ def ytdlp(url, d, extra):
         for p in glob.glob(d + "/*"): os.remove(p)
         return run(base + YT_FALLBACK + [url])
 
-def fetch(url, d):
-    ytdlp(url, d, ["-f", "bv*[height<=1080]+ba/b[height<=1080]/b", "--merge-output-format", "mp4",
-                   "-o", os.path.join(d, "source.%(ext)s")])
-    v = [p for p in glob.glob(d + "/source.*") if not p.endswith((".part",))]
+def fetch(url, d, height=1080, name="source"):
+    height = min(max(int(height or 1080), 144), 2160)
+    ytdlp(url, d, ["-f", f"bv*[height<={height}]+ba/b[height<={height}]/b", "--merge-output-format", "mp4",
+                   "-o", os.path.join(d, name + ".%(ext)s")])
+    v = [p for p in glob.glob(d + "/" + name + ".*") if not p.endswith((".part",))]
     if not v: raise HTTPException(400, "Video download nahi hui.")
     return v[0]
 
 def listing(d, job):
     files = []
-    for p in sorted(glob.glob(d + "/out*")):
+    for p in sorted(glob.glob(d + "/**/out*", recursive=True)):
         files.append({"name": os.path.basename(p), "size_mb": round(os.path.getsize(p) / 1e6, 2),
-                      "url": f"/file/{job}/{os.path.basename(p)}"})
+                      "url": f"/file/{job}/{os.path.relpath(p, d)}"})
     return {"files": files}
 
 @app.get("/health")
@@ -83,7 +94,7 @@ def health():
 def shorts(req: ShortsReq):
     if not req.url.startswith("http"): raise HTTPException(400, "Sahi link daalo.")
     job = uuid.uuid4().hex[:12]; d = os.path.join(ROOT, job); os.makedirs(d)
-    src = fetch(req.url, d)
+    src = fetch(req.url, d, req.quality)
     dur = float(run(["ffprobe", "-v", "quiet", "-show_entries", "format=duration",
                      "-of", "csv=p=0", src]).stdout.strip() or 0)
     req.part = min(max(req.part, 10), 180)  # YouTube Shorts max 3 min
@@ -105,16 +116,22 @@ def download(req: DlReq):
     if not req.url.startswith("http"): raise HTTPException(400, "Sahi link daalo.")
     job = uuid.uuid4().hex[:12]; d = os.path.join(ROOT, job); os.makedirs(d)
     if req.type == "audio":
-        ytdlp(req.url, d, ["-x", "--audio-format", "mp3", "--audio-quality", "0",
-                           "-o", os.path.join(d, "out-audio.%(ext)s")])
+        br = min(max(int(req.bitrate or 320), 64), 320)
+        ytdlp(req.url, d, ["-x", "--audio-format", "mp3", "--audio-quality", f"{br}K",
+                           "-o", os.path.join(d, "out-%(title).60s.%(ext)s")], playlist=req.playlist)
+    elif req.playlist:
+        h = min(max(int(req.quality or 1080), 144), 2160)
+        ytdlp(req.url, d, ["-f", f"bv*[height<={h}]+ba/b[height<={h}]/b", "--merge-output-format", "mp4",
+                           "--playlist-end", "10", "-o", os.path.join(d, "out-%(playlist_index)02d-%(title).50s.%(ext)s")], playlist=True)
     else:
-        src = fetch(req.url, d)
+        src = fetch(req.url, d, req.quality)
         shutil.move(src, os.path.join(d, "out-video" + os.path.splitext(src)[1]))
     return listing(d, job)
 
-@app.get("/file/{job}/{name}")
+@app.get("/file/{job}/{name:path}")
 def file(job: str, name: str):
-    p = os.path.join(ROOT, os.path.basename(job), os.path.basename(name))
+    p = os.path.normpath(os.path.join(ROOT, os.path.basename(job), name))
+    if not p.startswith(os.path.join(ROOT, os.path.basename(job))): raise HTTPException(400, "Galat path.")
     if not os.path.exists(p): raise HTTPException(404, "File gayab hai, dobara banao.")
     return FileResponse(p, filename=os.path.basename(name), headers={"Cache-Control": "public, max-age=86400", "Accept-Ranges": "bytes"})
 
@@ -244,3 +261,157 @@ def unshorten(req: UnshortenReq):
     return {"chain":[h["url"] for h in hops], "hops":hops, "final":final,
             "ad_hops":ad_n, "reached_final": blocked is None and hops[-1]["kind"]!="ad",
             "blocked":blocked, "suspicious":bool(warn), "warnings":warn}
+
+# --- Extra tools: batch, thumbnail, edit, merge, bg music, shortener, speed ---
+def _job():
+    job = uuid.uuid4().hex[:12]; d = os.path.join(ROOT, job); os.makedirs(d); return job, d
+
+@app.post("/batch")
+def batch(req: BatchReq):
+    urls = [u.strip() for u in req.urls if u.strip().startswith("http")][:5]
+    if not urls: raise HTTPException(400, "Kam se kam ek sahi link daalo (zyada se zyada 5).")
+    job, d = _job(); errors = []
+    for i, u in enumerate(urls, 1):
+        sub = os.path.join(d, f"b{i}"); os.makedirs(sub)
+        try:
+            if req.type == "audio":
+                br = min(max(int(req.bitrate or 320), 64), 320)
+                ytdlp(u, sub, ["-x", "--audio-format", "mp3", "--audio-quality", f"{br}K",
+                               "-o", os.path.join(sub, f"out-{i}-%(title).50s.%(ext)s")])
+            else:
+                src = fetch(u, sub, req.quality)
+                shutil.move(src, os.path.join(sub, f"out-{i}-video" + os.path.splitext(src)[1]))
+        except HTTPException as e:
+            errors.append({"url": u, "error": str(e.detail)})
+    out = listing(d, job); out["errors"] = errors; return out
+
+@app.post("/thumbnail")
+def thumbnail(req: UrlReq):
+    job, d = _job()
+    ytdlp(req.url, d, ["--skip-download", "--write-thumbnail", "--convert-thumbnails", "jpg",
+                       "-o", os.path.join(d, "out-thumbnail.%(ext)s")])
+    # YouTube maxres seedha try karo (sabse bada)
+    m = re.search(r"(?:v=|youtu\.be/|shorts/)([\w-]{11})", req.url)
+    if m:
+        try:
+            import urllib.request as _u
+            data = _u.urlopen(f"https://i.ytimg.com/vi/{m.group(1)}/maxresdefault.jpg", timeout=15).read()
+            if len(data) > 5000:
+                open(os.path.join(d, "out-thumbnail-hd.jpg"), "wb").write(data)
+        except Exception: pass
+    out = listing(d, job)
+    if not out["files"]: raise HTTPException(400, "Thumbnail nahi mila is link par.")
+    return out
+
+@app.post("/edit")
+def edit(req: EditReq):
+    job, d = _job(); src = fetch(req.url, d, 1080)
+    a, b = secs(req.start), secs(req.end)
+    pre = (["-ss", str(a)] if a else []) + (["-to", str(b)] if b else [])
+    enc = ["-c:v", "libx264", "-crf", "24", "-preset", "ultrafast", "-threads", "1",
+           "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart"]
+    if req.action == "speed":
+        f = min(max(req.speed, 0.25), 4.0)
+        run(["ffmpeg", "-y"] + pre + ["-i", src, "-filter:v", f"setpts=PTS/{f}",
+             "-filter:a", f"atempo={f}"] + enc + [os.path.join(d, "out-speed.mp4")])
+    elif req.action == "reverse":
+        run(["ffmpeg", "-y"] + pre + ["-i", src, "-vf", "reverse", "-af", "areverse"] + enc +
+            [os.path.join(d, "out-reverse.mp4")])
+    elif req.action == "compress":
+        run(["ffmpeg", "-y"] + pre + ["-i", src, "-vf", "scale='min(720,iw)':-2",
+             "-c:v", "libx264", "-crf", "32", "-preset", "ultrafast", "-threads", "1",
+             "-maxrate", "1M", "-bufsize", "2M", "-c:a", "aac", "-b:a", "96k",
+             "-movflags", "+faststart", os.path.join(d, "out-compressed.mp4")])
+    elif req.action == "gif":
+        run(["ffmpeg", "-y"] + pre + ["-i", src, "-vf",
+             "fps=12,scale=480:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse",
+             os.path.join(d, "out-clip.gif")])
+    else:
+        raise HTTPException(400, "Ye edit option nahi hai.")
+    os.remove(src); return listing(d, job)
+
+def _norm(src, d, name):
+    out = os.path.join(d, name + ".mp4")
+    run(["ffmpeg", "-y", "-i", src, "-vf", "scale=1280:720:force_original_aspect_ratio=decrease,"
+         "pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30", "-c:v", "libx264", "-crf", "24",
+         "-preset", "ultrafast", "-threads", "1", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", out])
+    return out
+
+@app.post("/merge")
+def merge(req: MergeReq):
+    job, d = _job()
+    v1 = _norm(fetch(req.url1, d, 1080, "src1"), d, "n1")
+    v2 = _norm(fetch(req.url2, d, 1080, "src2"), d, "n2")
+    lst = os.path.join(d, "list.txt"); open(lst, "w").write(f"file '{v1}'\nfile '{v2}'\n")
+    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy",
+         "-movflags", "+faststart", os.path.join(d, "out-merged.mp4")])
+    for p in glob.glob(d + "/src*") + [v1, v2, lst]:
+        try: os.remove(p)
+        except Exception: pass
+    return listing(d, job)
+
+@app.post("/bgmusic")
+def bgmusic(req: BgReq):
+    job, d = _job(); src = fetch(req.url, d, 1080)
+    ytdlp(req.music_url, d, ["-x", "--audio-format", "mp3", "--audio-quality", "192K",
+                             "-o", os.path.join(d, "music.%(ext)s")])
+    mus = [p for p in glob.glob(d + "/music.*") if not p.endswith(".part")]
+    if not mus: raise HTTPException(400, "Music download nahi hua.")
+    vol = min(max(req.volume, 0.05), 1.0)
+    run(["ffmpeg", "-y", "-i", src, "-stream_loop", "-1", "-i", mus[0],
+         "-filter_complex", f"[1:a]volume={vol}[bg];[0:a][bg]amix=inputs=2:duration=first:dropout_transition=2[a]",
+         "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
+         "-shortest", "-movflags", "+faststart", os.path.join(d, "out-bgmusic.mp4")])
+    os.remove(src); os.remove(mus[0]); return listing(d, job)
+
+_SHORT_FILE = os.path.join(ROOT, "shortlinks.json")
+def _shorts_db():
+    try: return json.load(open(_SHORT_FILE))
+    except Exception: return {}
+@app.post("/shorten")
+def shorten(req: UrlReq):
+    url = req.url.strip()
+    if not url.startswith("http"): raise HTTPException(400, "Sahi link daalo.")
+    db = _shorts_db()
+    for code, u in db.items():
+        if u == url: return {"code": code, "url": url}
+    code = "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(6))
+    while code in db: code = "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(6))
+    db[code] = url; json.dump(db, open(_SHORT_FILE, "w"))
+    return {"code": code, "url": url}
+@app.get("/s/{code}")
+def short_go(code: str):
+    url = _shorts_db().get(code)
+    if not url: raise HTTPException(404, "Ye chhota link nahi mila (server restart par purane link mit sakte hain).")
+    return RedirectResponse(url, status_code=302)
+
+@app.get("/ping")
+def ping(): return {"ok": True}
+@app.get("/speeddata")
+def speeddata(mb: int = 5):
+    mb = min(max(mb, 1), 20)
+    return Response(os.urandom(mb * 1024 * 1024), media_type="application/octet-stream",
+                    headers={"Cache-Control": "no-store"})
+
+@app.post("/info")
+def info(req: UrlReq):
+    url = clean_url(req.url)
+    for args in (YT_ARGS, YT_FALLBACK):
+        try:
+            r = run(["yt-dlp", "-J", "--flat-playlist", "--playlist-end", "5"] + args + [url], timeout=90)
+            j = json.loads(r.stdout)
+            return {"title": j.get("title"), "duration": j.get("duration"),
+                    "thumbnail": j.get("thumbnail"), "extractor": j.get("extractor_key"),
+                    "is_playlist": bool(j.get("entries")), "count": len(j.get("entries") or [])}
+        except HTTPException:
+            if "youtube" not in url and "youtu.be" not in url: raise
+    raise HTTPException(400, "Is link ki jaankari nahi mili.")
+
+
+@app.get("/probe")
+def probe(url: str):
+    """Debug: yt-dlp asal mein kya kehta hai (download nahi karta)."""
+    r = subprocess.run(["yt-dlp", "-4", "--js-runtimes", "deno", "--simulate", "--no-playlist",
+                        "-f", "bv*[height<=1080]+ba/b", "--print", "%(title)s | %(format_id)s | %(height)sp",
+                        clean_url(url)], capture_output=True, text=True, timeout=180)
+    return {"rc": r.returncode, "out": r.stdout[-500:], "err": r.stderr[-1500:]}
