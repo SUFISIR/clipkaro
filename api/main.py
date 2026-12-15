@@ -425,7 +425,7 @@ def invidious_fetch(url, d, height=1080, name="source", audio_only=False, sectio
             fmts = info.get("adaptiveFormats") or []
             audios = [f for f in fmts if (f.get("type") or "").startswith("audio/mp4") and f.get("url")]
             audio = max(audios, key=lambda f: int(f.get("bitrate") or 0), default=None)
-            if not audio: continue
+            if not audio: errs.append(f"{_host(inst)} no-audio fmts={len(fmts)}"); continue
             if audio_only:
                 tmp = os.path.join(d, "tmp-audio.m4a")
                 _safe_download(audio["url"], tmp, max_bytes=512_000_000)
@@ -434,7 +434,7 @@ def invidious_fetch(url, d, height=1080, name="source", audio_only=False, sectio
                 os.remove(tmp)
                 return out
             video = _pick_invidious_video(fmts, height, section)
-            if not video: continue
+            if not video: errs.append(f"{_host(inst)} no-video fmts={len(fmts)}"); continue
             print(f"Invidious fallback {inst} {video.get('qualityLabel')} section={section}", flush=True)
             out = os.path.join(d, name + ".mp4")
             if section:
@@ -509,7 +509,7 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section12-range-debug", "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section13-fmt-debug", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"])}
     return _health_cache
 
