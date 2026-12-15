@@ -519,7 +519,7 @@ def health():
         _health_cache = {"ok": True, "version": "section21-client-loop", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"]),
                          "node": ver(["node", "--version"]),
-                         "pot": (lambda r: (r.stdout + r.stderr).strip()[:200])(subprocess.run(["node", "/opt/bgutil/server/build/generate_once.js", "--version"], capture_output=True, text=True, timeout=20))}
+                         "pot": (lambda r: ((getattr(r,"stdout","") or "") + (getattr(r,"stderr","") or "")).strip()[:200])(subprocess.run(["node", "/opt/bgutil/server/build/generate_once.js", "--version"], capture_output=True, text=True, timeout=20))}
     return _health_cache
 
 @app.post("/shorts")
