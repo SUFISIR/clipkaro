@@ -56,6 +56,16 @@
 <li>Privacy, Terms, About, Contact page footer mein hain.</li>
 <li>Sirf lawful/permission wala content; private/DRM bypass nahi hota.</li>
 </ul>
+<h2>UI bug-fix / accessibility report</h2>
+<ul>
+<li><b>Icons:</b> file-pdf jaisa galat icon nahi hai — har tool ka icon usi kaam ka hai (🎬 Shorts, ⬇️ Download, 🔗 Link, 🎞️ Edit, 🖼️ Thumbnail, 🚀 Speed).</li>
+<li><b>MP4 vs MP3:</b> Video chuno toh sirf resolution (4K/1080/720/480) dikhta hai; MP3 chuno toh sirf bitrate (320/256/192/128 kbps).</li>
+<li><b>Enter key:</b> kisi bhi link wale box mein Enter dabane se wahi tool chalta hai, page reload nahi hota (batch box mein Enter = nayi line).</li>
+<li><b>Accessibility:</b> har label apne input se juda (for/id), tabs mein tablist/tab/aria-selected, sab button type=button, keyboard focus saaf dikhta hai.</li>
+<li><b>API errors:</b> server error, galat jawab (invalid JSON), timeout — sab par saaf Hindi message; ek kaam chalte hue dusra submit nahi hoga; button hamesha wapas normal hota hai.</li>
+<li><b>Files badli:</b> site/index.html (UI), site/brief.html (ye report). Brand/design/functionality waisi hi rakhi.</li>
+<li><b>Backend baki:</b> YouTube kabhi-kabhi server ko bot samajh kar rokta hai (3-server failover madad karta hai); chhote link ki disk muft server restart par saaf ho sakti hai (pakka database = alag signup).</li>
+</ul>
 <h2>Sachai / limits</h2>
 <ul>
 <li>Private ya login wali video/post download nahi hogi.</li>

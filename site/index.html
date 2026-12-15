@@ -34,62 +34,63 @@ video,img.thumb{width:100%;max-height:420px;border-radius:10px;background:#000}
 .chips button:active{background:var(--brand);color:#fff}
 .hist{font-size:14px}.hist div{padding:8px 0;border-bottom:1px solid var(--line);word-break:break-all}
 footer{text-align:center;color:var(--muted);font-size:13px;padding:20px}footer a{color:#93c5fd}
+:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
 @media(max-width:560px){h1{font-size:30px}.row{flex-direction:column;gap:0}}
 </style></head><body>
-<header><div class="topbtns"><button onclick="toggleLang()" id="langBtn">EN</button><button onclick="toggleDark()">☀️/🌙</button></div>
+<header><div class="topbtns"><button type="button" onclick="toggleLang()" id="langBtn">EN</button><button type="button" onclick="toggleDark()">☀️/🌙</button></div>
 <h1>🛠️ Kaam Ke Tools</h1><p data-hi="Link daalo — jo kaam us link par ho sakta hai, wahi options dikhenge." data-en="Paste a link — only the tools that work for that link will appear.">Link daalo — jo kaam us link par ho sakta hai, wahi options dikhenge.</p></header>
 <main>
 
 <section class="card">
-<label data-hi="🔗 Pehle link yahan paste karo" data-en="🔗 Paste your link here first">🔗 Pehle link yahan paste karo</label>
+<label for="mainLink" data-hi="🔗 Pehle link yahan paste karo" data-en="🔗 Paste your link here first">🔗 Pehle link yahan paste karo</label>
 <input id="mainLink" placeholder="YouTube / Instagram / X / TikTok / bit.ly / koi bhi link" oninput="detect()" onpaste="setTimeout(detect,50)">
 <div id="ctx"></div>
 </section>
 
-<div class="tabs">
-<button id="t1" class="on" onclick="tab(1)">🎬 Shorts</button>
-<button id="t2" onclick="tab(2)">⬇️ Download</button>
-<button id="t3" onclick="tab(3)">🔗 Link Check</button>
-<button id="t4" onclick="tab(4)">🎞️ Edit</button>
-<button id="t5" onclick="tab(5)">🧰 More</button>
+<div class="tabs" role="tablist" aria-label="Tools">
+<button type="button" role="tab" aria-selected="true" aria-controls="p1" id="t1" class="on" onclick="tab(1)">🎬 Shorts</button>
+<button type="button" role="tab" aria-selected="false" aria-controls="p2" id="t2" onclick="tab(2)">⬇️ Download</button>
+<button type="button" role="tab" aria-selected="false" aria-controls="p3" id="t3" onclick="tab(3)">🔗 Link Check</button>
+<button type="button" role="tab" aria-selected="false" aria-controls="p4" id="t4" onclick="tab(4)">🎞️ Edit</button>
+<button type="button" role="tab" aria-selected="false" aria-controls="p5" id="t5" onclick="tab(5)">🧰 More</button>
 </div>
 
-<section class="card" id="p1">
-<label>YouTube video link</label><input id="surl" placeholder="https://youtube.com/watch?v=...">
-<div class="row"><div><label>Start (khali = shuru)</label><input id="start" placeholder="2:10"></div>
-<div><label>End (khali = poora)</label><input id="end" placeholder="2:55"></div></div>
-<div class="row"><div><label>Clip length</label>
+<section class="card" role="tabpanel" aria-labelledby="t1" id="p1">
+<label for="surl">YouTube video link</label><input id="surl" placeholder="https://youtube.com/watch?v=...">
+<div class="row"><div><label for="start">Start (khali = shuru)</label><input id="start" placeholder="2:10"></div>
+<div><label for="end">End (khali = poora)</label><input id="end" placeholder="2:55"></div></div>
+<div class="row"><div><label for="part">Clip length</label>
 <select id="part"><option value="180">3 minute (Shorts max)</option><option value="60">60 second</option><option value="45">45 second</option><option value="30">30 second</option></select></div>
-<div><label>Quality</label><select id="squality"><option value="2160">4K source</option><option value="1080" selected>1080p</option><option value="720">720p</option></select></div></div>
-<button class="go" id="b1" onclick="shorts()">🎬 Shorts Banao</button>
+<div><label for="squality">Quality</label><select id="squality"><option value="2160">4K source</option><option value="1080" selected>1080p</option><option value="720">720p</option></select></div></div>
+<button type="button" class="go" id="b1" onclick="shorts()">🎬 Shorts Banao</button>
 <p class="note">1080×1920 vertical, highest quality, file chhoti. Time frame doge toh sirf wahi hissa. Apni/permission wali video hi use karo.</p>
 </section>
 
-<section class="card" id="p2" hidden>
-<label>Kisi bhi website ka link</label><input id="durl" placeholder="Instagram / X / Facebook / TikTok / YouTube">
-<div class="row"><div><label>Kya chahiye?</label>
-<select id="dtype"><option value="video">Video</option><option value="audio">Audio MP3</option></select></div>
-<div><label>Quality</label><select id="dquality"><option value="2160">4K</option><option value="1080" selected>1080p</option><option value="720">720p</option><option value="480">480p</option></select></div>
-<div><label>MP3 bitrate</label><select id="dbitrate"><option>320</option><option>256</option><option>192</option><option>128</option></select></div></div>
+<section class="card" role="tabpanel" aria-labelledby="t2" id="p2" hidden>
+<label for="durl">Kisi bhi website ka link</label><input id="durl" placeholder="Instagram / X / Facebook / TikTok / YouTube">
+<div class="row"><div><label for="dtype">Kya chahiye?</label>
+<select id="dtype" onchange="dtypeOpts()"><option value="video">Video</option><option value="audio">Audio MP3</option></select></div>
+<div id="wrapQuality"><label for="dquality">MP4 Quality (resolution)</label><select id="dquality"><option value="2160">4K</option><option value="1080" selected>1080p</option><option value="720">720p</option><option value="480">480p</option></select></div>
+<div id="wrapBitrate" hidden><label for="dbitrate">MP3 bitrate (kbps)</label><select id="dbitrate"><option>320</option><option>256</option><option>192</option><option>128</option></select></div></div>
 <label><input type="checkbox" id="dplaylist" style="width:auto"> Playlist hai — pehle 10 video download karo</label>
-<button class="go" id="b2" onclick="download()">⬇️ Download Karo</button>
-<label>Ya ek saath kai link (batch, zyada se zyada 5 — har line mein ek)</label>
+<button type="button" class="go" id="b2" onclick="download()">⬇️ Download Karo</button>
+<label for="batchUrls">Ya ek saath kai link (batch, zyada se zyada 5 — har line mein ek)</label>
 <textarea id="batchUrls" rows="4" placeholder="https://...&#10;https://..."></textarea>
-<button class="go" id="b2b" onclick="batch()">⬇️ Batch Download</button>
+<button type="button" class="go" id="b2b" onclick="batch()">⬇️ Batch Download</button>
 <p class="note">Private/login wali post nahi hogi. IDM style tez download — parallel hisse.</p>
 </section>
 
-<section class="card" id="p3" hidden>
-<label>Chhota / ad wala link</label><input id="uurl" placeholder="bit.ly ya ad redirect wala link">
-<button class="go" id="b3" onclick="unshorten()">🔗 Asli Link Dikhao</button>
-<label>Apna chhota link banao</label><input id="shurl" placeholder="Lamba link yahan daalo">
-<button class="go" id="b3b" onclick="shorten()">✂️ Chhota Link Banao</button>
+<section class="card" role="tabpanel" aria-labelledby="t3" id="p3" hidden>
+<label for="uurl">Chhota / ad wala link</label><input id="uurl" placeholder="bit.ly ya ad redirect wala link">
+<button type="button" class="go" id="b3" onclick="unshorten()">🔗 Asli Link Dikhao</button>
+<label for="shurl">Apna chhota link banao</label><input id="shurl" placeholder="Lamba link yahan daalo">
+<button type="button" class="go" id="b3b" onclick="shorten()">✂️ Chhota Link Banao</button>
 <p class="note">Link Check: fake ad redirect 📢 mark honge, asli jagah dikhegi. Captcha/ad-timer bypass nahi hoga. Chhote link server restart par mit sakte hain.</p>
 </section>
 
-<section class="card" id="p4" hidden>
-<label>Video link</label><input id="eurl" placeholder="Video ka link">
-<label>Kaam chuno</label>
+<section class="card" role="tabpanel" aria-labelledby="t4" id="p4" hidden>
+<label for="eurl">Video link</label><input id="eurl" placeholder="Video ka link">
+<label for="eaction">Kaam chuno</label>
 <select id="eaction" onchange="editOpts()">
 <option value="speed">⏩ Speed badlo (slow/fast)</option>
 <option value="reverse">🔄 Ulta video (reverse)</option>
@@ -98,23 +99,23 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:20px}footer a
 <option value="merge">➕ Do video jodo (merge)</option>
 <option value="bgmusic">🎵 Background music lagao</option>
 </select>
-<div id="optSpeed"><label>Speed</label><select id="espeed"><option value="0.5">0.5x slow</option><option value="0.75">0.75x</option><option value="1.5">1.5x</option><option value="2" selected>2x fast</option><option value="4">4x</option></select></div>
-<div class="row" id="optTime"><div><label>Start (khali = shuru)</label><input id="estart" placeholder="0:10"></div>
-<div><label>End (khali = poora)</label><input id="eend" placeholder="0:20"></div></div>
-<div id="optMerge" hidden><label>Dusri video ka link</label><input id="eurl2" placeholder="Dusra video link"></div>
-<div id="optBg" hidden><label>Music ka link (YouTube/koi bhi)</label><input id="emusic" placeholder="Gaane ka link">
-<label>Music ki awaaz</label><select id="evol"><option value="0.15">Halki</option><option value="0.3" selected>Medium</option><option value="0.6">Tez</option></select></div>
-<button class="go" id="b4" onclick="edit()">🎞️ Banao</button>
+<div id="optSpeed"><label for="espeed">Speed</label><select id="espeed"><option value="0.5">0.5x slow</option><option value="0.75">0.75x</option><option value="1.5">1.5x</option><option value="2" selected>2x fast</option><option value="4">4x</option></select></div>
+<div class="row" id="optTime"><div><label for="estart">Start (khali = shuru)</label><input id="estart" placeholder="0:10"></div>
+<div><label for="eend">End (khali = poora)</label><input id="eend" placeholder="0:20"></div></div>
+<div id="optMerge" hidden><label for="eurl2">Dusri video ka link</label><input id="eurl2" placeholder="Dusra video link"></div>
+<div id="optBg" hidden><label for="emusic">Music ka link (YouTube/koi bhi)</label><input id="emusic" placeholder="Gaane ka link">
+<label for="evol">Music ki awaaz</label><select id="evol"><option value="0.15">Halki</option><option value="0.3" selected>Medium</option><option value="0.6">Tez</option></select></div>
+<button type="button" class="go" id="b4" onclick="edit()">🎞️ Banao</button>
 <p class="note">Reverse lambi video par time lega — chhota hissa (start-end) behtar hai.</p>
 </section>
 
-<section class="card" id="p5" hidden>
-<label>Thumbnail HD — video link</label><input id="thurl" placeholder="Video link">
-<button class="go" id="b5" onclick="thumb()">🖼️ Thumbnail Download</button>
-<button class="go" id="b5b" onclick="speedtest()">🚀 Internet Speed Test</button>
-<button class="go" id="installBtn" hidden onclick="installApp()">📱 App Install Karo</button>
-<label>🕘 History (is phone par save)</label><div class="hist" id="history"></div>
-<button class="go" onclick="clearHistory()" style="background:#888">History Saaf Karo</button>
+<section class="card" role="tabpanel" aria-labelledby="t5" id="p5" hidden>
+<label for="thurl">Thumbnail HD — video link</label><input id="thurl" placeholder="Video link">
+<button type="button" class="go" id="b5" onclick="thumb()">🖼️ Thumbnail Download</button>
+<button type="button" class="go" id="b5b" onclick="speedtest()">🚀 Internet Speed Test</button>
+<button type="button" class="go" id="installBtn" hidden onclick="installApp()">📱 App Install Karo</button>
+<label id="historyLabel">🕘 History (is phone par save)</label><div class="hist" id="history"></div>
+<button type="button" class="go" onclick="clearHistory()" style="background:#888">History Saaf Karo</button>
 </section>
 
 <div id="out"></div>
@@ -134,18 +135,29 @@ const SERVERS=["https://clipkaro-api.onrender.com","https://clipkaro-api-2.onren
 }catch(e){}})();
 const $=id=>document.getElementById(id);
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function tab(n){[1,2,3,4,5].forEach(i=>{$('t'+i).classList.toggle('on',n==i);$('p'+i).hidden=n!=i})}
+function tab(n){[1,2,3,4,5].forEach(i=>{$('t'+i).classList.toggle('on',n==i);$('t'+i).setAttribute('aria-selected',n==i?'true':'false');$('p'+i).hidden=n!=i})}
 function busy(b,on,txt){b.disabled=on;if(on)b.dataset.old=b.textContent;b.textContent=on?'⏳ Ban raha hai… pehli baar 1 minute lag sakta hai':(txt||b.dataset.old)}
+let _inflight=false;
 async function post(path,body){
-  const order=[API,...SERVERS.filter(u=>u!=API)];let lastErr;
-  for(const base of order){
-    try{const r=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-      const d=await r.json().catch(()=>({}));
-      if(!r.ok){lastErr=new Error(d.detail||'Kuch galat ho gaya');if(r.status>=500||r.status==404)continue;throw lastErr}
-      API=base;d._api=base;return d;
-    }catch(e){lastErr=e;if(e.message&&!/fetch|network|load/i.test(e.message))throw e}
-  }
-  throw lastErr||new Error('Server nahi mila, thodi der baad try karo')}
+  if(_inflight)throw new Error('Ek kaam pehle se chal raha hai — use khatam hone do.');
+  _inflight=true;
+  try{
+    const order=[API,...SERVERS.filter(u=>u!=API)];let lastErr;
+    for(const base of order){
+      try{
+        const r=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify(body),signal:AbortSignal.timeout(600000)});
+        let d;try{d=await r.json()}catch(e){throw new Error('Server se galat jawab aaya (invalid JSON) — dobara try karo')}
+        if(!r.ok){lastErr=new Error(d.detail||('Server error '+r.status));if(r.status>=500||r.status==404)continue;throw lastErr}
+        API=base;d._api=base;return d;
+      }catch(e){
+        if(e.name==='TimeoutError'||e.name==='AbortError'){lastErr=new Error('Bahut time lag gaya (timeout) — chhoti video ya dobara try karo');continue}
+        lastErr=e;if(e.message&&!/fetch|network|load/i.test(e.message))throw e;
+      }
+    }
+    throw lastErr||new Error('Server nahi mila, thodi der baad try karo');
+  }finally{_inflight=false}
+}
 function saveHist(link,tool){try{let h=JSON.parse(localStorage.getItem('ck_hist')||'[]');h.unshift({link,tool,t:Date.now()});h=h.slice(0,30);localStorage.setItem('ck_hist',JSON.stringify(h));renderHist()}catch(e){}}
 function renderHist(){try{let h=JSON.parse(localStorage.getItem('ck_hist')||'[]');$('history').innerHTML=h.length?h.map(x=>'<div>'+esc(x.tool)+' · '+esc(x.link)+'</div>').join(''):'<div>Abhi khali hai.</div>'}catch(e){}}
 function clearHistory(){localStorage.removeItem('ck_hist');renderHist()}
@@ -178,8 +190,8 @@ function detect(){
   let type,opts=[];
   const O={
     shorts:['🎬 Shorts Banao',()=>{tab(1);$('surl').value=link}],
-    dl:['⬇️ Video Download',()=>{tab(2);$('durl').value=link;$('dtype').value='video'}],
-    mp3:['🎵 MP3 Download',()=>{tab(2);$('durl').value=link;$('dtype').value='audio'}],
+    dl:['⬇️ Video Download',()=>{tab(2);$('durl').value=link;$('dtype').value='video';dtypeOpts()}],
+    mp3:['🎵 MP3 Download',()=>{tab(2);$('durl').value=link;$('dtype').value='audio';dtypeOpts()}],
     playlist:['📃 Playlist Download (10)',()=>{tab(2);$('durl').value=link;$('dplaylist').checked=true}],
     thumb:['🖼️ Thumbnail HD',()=>{tab(5);$('thurl').value=link}],
     edit:['🎞️ Edit (speed/reverse/GIF/compress)',()=>{tab(4);$('eurl').value=link}],
@@ -193,7 +205,7 @@ function detect(){
   else if(isSocial){type='📱 Ye social media video hai ('+esc(host)+')';opts=['dl','mp3','thumb','edit','shorten']}
   else{type='🌐 Ye website link hai ('+esc(host||'link')+')';opts=['dl','mp3','check','shorten','edit']}
   ctx.innerHTML='<div class="clip"><b>'+type+'</b><br>Is link par ye kaam ho sakte hain:<div class="chips">'
-    +opts.map((k,i)=>'<button onclick="pick('+i+')">'+O[k][0]+'</button>').join('')+'</div></div>';
+    +opts.map((k,i)=>'<button type="button" onclick="pick('+i+')">'+O[k][0]+'</button>').join('')+'</div></div>';
   window._picks=opts.map(k=>O[k][1]);
 }
 function pick(i){window._picks[i]();window.scrollTo({top:document.querySelector('.tabs').offsetTop-10,behavior:'smooth'})}
@@ -216,9 +228,10 @@ async function unshorten(){const u=$('uurl').value.trim();if(!u)return alert('Pe
 async function shorten(){const u=$('shurl').value.trim();if(!u)return alert('Pehle link daalo');busy($('b3b'),1);
  try{const d=await post('/shorten',{url:u});const short=API+'/s/'+d.code;saveHist(u,'Short link');
  $('out').innerHTML='<div class="clip"><b>✅ Tumhara chhota link:</b><br>'+esc(short)
- +'<br><button class="chips" style="margin-top:8px" onclick="navigator.clipboard.writeText(\''+short+'\');this.textContent=\'✅ Copy ho gaya\'">📋 Copy karo</button>'
+ +'<br><button type="button" class="chips" style="margin-top:8px" onclick="navigator.clipboard.writeText(\''+short+'\');this.textContent=\'✅ Copy ho gaya\'">📋 Copy karo</button>'
  +'<a class="btn share" target="_blank" href="https://wa.me/?text='+encodeURIComponent(short)+'">WhatsApp</a>'
  +'<p class="note">Note: server restart par purane chhote link mit sakte hain.</p></div>'}catch(e){err(e)}busy($('b3b'),0)}
+function dtypeOpts(){const a=$('dtype').value=='audio';$('wrapQuality').hidden=a;$('wrapBitrate').hidden=!a;$('dplaylist').closest('label').hidden=a}
 function editOpts(){const a=$('eaction').value;$('optSpeed').hidden=a!='speed';$('optMerge').hidden=a!='merge';$('optBg').hidden=a!='bgmusic';$('optTime').hidden=(a=='merge'||a=='bgmusic')}
 async function edit(){const u=$('eurl').value.trim(),a=$('eaction').value;if(!u)return alert('Pehle video link daalo');busy($('b4'),1);$('out').innerHTML='';
  try{
@@ -244,8 +257,16 @@ if(localStorage.getItem('ck_dark'))document.body.classList.add('light');
 let lang=localStorage.getItem('ck_lang')||'hi';
 function applyLang(){document.querySelectorAll('[data-hi]').forEach(el=>el.textContent=el.dataset[lang]);$('langBtn').textContent=lang=='hi'?'EN':'हिंदी'}
 function toggleLang(){lang=lang=='hi'?'en':'hi';localStorage.setItem('ck_lang',lang);applyLang()}
-applyLang();renderHist();editOpts();
+applyLang();renderHist();editOpts();dtypeOpts();
 let deferredPrompt;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('installBtn').hidden=false});
 function installApp(){if(deferredPrompt)deferredPrompt.prompt()}
+/* Enter key: page reload nahi, usi tool ka button chalega */
+const ENTER_MAP={mainLink:null,surl:'b1',start:'b1',end:'b1',durl:'b2',uurl:'b3',shurl:'b3b',eurl:'b4',eurl2:'b4',emusic:'b4',thurl:'b5'};
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;
+  const id=e.target&&e.target.id;
+  if(id==='batchUrls')return; /* multi-line: Enter = nayi line */
+  if(id in ENTER_MAP){e.preventDefault();const b=ENTER_MAP[id];if(b&&!$(b).disabled)$(b).click()}
+});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 </script></body></html>
