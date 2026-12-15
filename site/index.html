@@ -446,7 +446,7 @@ const TOOL_REGISTRY=[
  {id:'compress',name:'Video Compressor',desc:'Badi video file chhoti karo.',cat:'Video',icon:'file-archive',route:'#tools',tab:'edit',keywords:'compress chhoti file size',status:'active',endpoint:'/edit'},
  {id:'edit',name:'Video Edit (Speed/Reverse/GIF/Merge)',desc:'Speed, ulta video, GIF, merge, background music.',cat:'Video',icon:'wand-2',route:'#tools',tab:'edit',keywords:'speed reverse gif merge music edit',status:'active',endpoint:'/edit'},
  {id:'thumbnail',name:'Thumbnail HD',desc:'Video ki cover photo badi quality mein.',cat:'Video',icon:'image',route:'#tools',tab:'more',keywords:'thumbnail cover photo hd',status:'active',endpoint:'/thumbnail'},
- {id:'shortener',name:'Smart Link Shortener',desc:'Convert lengthy URLs into short, convenient links for sharing.',cat:'Link',icon:'link',route:'#tools',tab:'short',keywords:'short link chhota url',status:'active',endpoint:'/shorten'},
+ {id:'shortener',name:'Smart Link Shortener',desc:'Convert lengthy URLs into short, convenient links for sharing.',cat:'Link',icon:'link',route:'#tools',tab:'short',keywords:'short link chhota url',status:'active',endpoint:'/api/shorten'},
  {id:'linkcheck',name:'Link Checker',desc:'Chhote/ad link ka asli destination aur poora rasta.',cat:'Link',icon:'shield-check',route:'#tools',tab:'check',keywords:'unshorten ad link check asli',status:'active',endpoint:'/unshorten'},
  {id:'speedtest',name:'Internet Speed Test',desc:'Download speed aur ping napo.',cat:'Utility',icon:'gauge',route:'#tools',tab:'more',keywords:'speed test internet ping',status:'active',endpoint:'/speeddata'},
  {id:'pdf-merge',name:'PDF Merge',desc:'Merge PDF documents.',cat:'PDF',icon:'file-text',route:'#more-tools',keywords:'pdf merge jodo',status:'soon'},
@@ -790,9 +790,27 @@ async function shortenUrl(){
   if(!validUrl(url)){showResult('shortResult','Please enter a valid URL.',true);return}
   busy(btn,true,'Creating link...');loading('shortResult');
   try{
-    const d=await postJson('/shorten',{url},30000);
-    const short=(d._api||API)+'/s/'+d.code;
-    if(!d.code||!validUrl(short))throw new Error('Server se galat short link aaya.');
+    /* Permanent short links first: same-origin Pages Function + Workers KV
+       (clipkaro.pages.dev/s/<code>, survives Render restarts). A 400 is a
+       validation verdict — show it, do not fall back. Only storage/network
+       failure (503/5xx/timeout, e.g. KV not bound yet) falls back to the
+       old Render shortener so the tool never dead-ends. */
+    let short=null;
+    try{
+      const r=await fetch('/api/shorten',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({url}),signal:AbortSignal.timeout(10000)});
+      const d=await r.json().catch(()=>({}));
+      if(r.ok&&d.code)short=location.origin+'/s/'+d.code;
+      else if(r.status===400)throw new Error(d.detail||'Sahi link daalo (http/https se shuru).');
+    }catch(e){
+      if(e&&e.message&&!/fetch|network|load|timeout|abort/i.test(e.message))throw e;
+    }
+    if(!short){
+      const d=await postJson('/shorten',{url},30000);
+      short=(d._api||API)+'/s/'+d.code;
+      if(!d.code)throw new Error('Server se galat short link aaya.');
+    }
+    if(!validUrl(short))throw new Error('Server se galat short link aaya.');
     saveHist(url,'Short link');
     const box=$('shortResult');box.className='result show';box.replaceChildren();
     const label=document.createElement('div');label.textContent='Your shortened link is ready:';

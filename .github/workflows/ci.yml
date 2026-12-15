@@ -34,3 +34,5 @@ jobs:
         run: python -m compileall -q api tests
       - name: Run API regression tests
         run: pytest -q
+      - name: Run short-link function tests
+        run: node tests/test_shortlinks.mjs
