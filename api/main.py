@@ -9,7 +9,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 ROOT = "/tmp/clipkaro"; os.makedirs(ROOT, exist_ok=True)
 
 class ShortsReq(BaseModel):
-    url: str; start: str | None = None; end: str | None = None; part: int = 60
+    url: str; start: str | None = None; end: str | None = None; part: int = 180
 class DlReq(BaseModel):
     url: str; type: str = "video"
 
@@ -47,6 +47,7 @@ def shorts(req: ShortsReq):
     src = fetch(req.url, d)
     dur = float(run(["ffprobe", "-v", "quiet", "-show_entries", "format=duration",
                      "-of", "csv=p=0", src]).stdout.strip() or 0)
+    req.part = min(max(req.part, 10), 180)  # YouTube Shorts max 3 min
     s, e = secs(req.start) or 0, secs(req.end) or dur
     if e <= s: raise HTTPException(400, "End time start se bada rakho.")
     spans = [(s, e)] if (req.start or req.end) else \
