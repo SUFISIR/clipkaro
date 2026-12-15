@@ -1,6 +1,6 @@
 <!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ClipKaro — Video to Shorts + Downloader</title>
-<meta name="description" content="YouTube video se Shorts banao, time frame trim karo, Instagram Twitter Facebook TikTok video download karo — highest quality, chhoti file.">
+<link rel="preconnect" href="https://clipkaro-api.onrender.com" crossorigin><meta name="description" content="YouTube video se Shorts banao, time frame trim karo, Instagram Twitter Facebook TikTok video download karo — highest quality, chhoti file.">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#fff8f0;color:#222}
 header{background:#7c2d12;color:#fff;padding:28px 16px;text-align:center}h1{margin:0;font-size:34px}header p{margin:6px 0 0;opacity:.92}
@@ -19,7 +19,7 @@ footer{text-align:center;color:#777;font-size:13px;padding:20px}
 </style></head><body>
 <header><h1>✂️ ClipKaro</h1><p>Video link daalo — Shorts clip ya download lo. Highest quality, chhoti file.</p></header>
 <main>
-<div class="tabs"><button id="t1" class="on" onclick="tab(1)">🎬 Shorts Banao</button><button id="t2" onclick="tab(2)">⬇️ Downloader</button></div>
+<div class="tabs"><button id="t1" class="on" onclick="tab(1)">🎬 Shorts Banao</button><button id="t2" onclick="tab(2)">⬇️ Downloader</button><button id="t3" onclick="tab(3)">🔗 Link Check</button></div>
 
 <section class="card" id="p1">
 <label>YouTube video link</label><input id="surl" placeholder="https://youtube.com/watch?v=...">
@@ -39,18 +39,29 @@ footer{text-align:center;color:#777;font-size:13px;padding:20px}
 <p class="note">Private/login wali post download nahi hogi. Apni ya permission wali video hi download karo.</p>
 </section>
 
+<section class="card" id="p3" hidden>
+<label>Chhota link daalo (bit.ly wala)</label><input id="uurl" placeholder="https://bit.ly/...">
+<button class="go" id="b3" onclick="unshorten()">Asli Link Dikhao</button>
+<p class="note">Link khole bina pata chalega woh asal mein kahan le jata hai. Shak wala link hoga toh warning milegi.</p>
+</section>
+
 <div id="out"></div>
 </main><footer>ClipKaro — muft tool, koi login nahi.</footer>
 <script>
 const API="https://clipkaro-api.onrender.com";
-function tab(n){t1.classList.toggle('on',n==1);t2.classList.toggle('on',n==2);p1.hidden=n!=1;p2.hidden=n!=2;out.innerHTML=''}
+function tab(n){[t1,t2,t3].forEach((t,i)=>t.classList.toggle('on',n==i+1));[p1,p2,p3].forEach((p,i)=>p.hidden=n!=i+1);out.innerHTML=''}
 function busy(b,on,txt){b.disabled=on;b.textContent=on?'⏳ Ban raha hai… pehli baar 1 minute lag sakta hai':txt}
 async function post(path,body){const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||'Kuch galat ho gaya, dobara try karo');return d}
-function show(d){out.innerHTML=d.files.map(f=>`<div class="clip"><b>${f.name}</b> · ${f.size_mb} MB<br>${f.name.endsWith('.mp3')?'':`<video controls src="${API}${f.url}"></video>`}<br><a href="${API}${f.url}" download>⬇️ Download (${f.size_mb} MB)</a></div>`).join('')||'Koi clip nahi bani.'}
+function show(d){out.innerHTML=d.files.map(f=>`<div class="clip"><b>${f.name}</b> · ${f.size_mb} MB<br>${f.name.endsWith('.mp3')?'':`<video controls preload="metadata" src="${API}${f.url}"></video>`}<br><a href="${API}${f.url}" download>⬇️ Download (${f.size_mb} MB)</a></div>`).join('')||'Koi clip nahi bani.'}
 async function shorts(){if(!surl.value.trim())return alert('Pehle link daalo');busy(b1,1,'Shorts Banao');out.innerHTML='';
  try{show(await post('/shorts',{url:surl.value.trim(),start:start.value.trim()||null,end:end.value.trim()||null,part:+part.value}))}
  catch(e){out.innerHTML='<div class="clip">❌ '+e.message+'</div>'}busy(b1,0,'Shorts Banao')}
 async function download(){if(!durl.value.trim())return alert('Pehle link daalo');busy(b2,1,'Download Karo');out.innerHTML='';
  try{show(await post('/download',{url:durl.value.trim(),type:dtype.value}))}
  catch(e){out.innerHTML='<div class="clip">❌ '+e.message+'</div>'}busy(b2,0,'Download Karo')}
+async function unshorten(){if(!uurl.value.trim())return alert('Pehle link daalo');busy(b3,1,'Asli Link Dikhao');out.innerHTML='';
+ try{const d=await post('/unshorten',{url:uurl.value.trim()});
+ out.innerHTML='<div class="clip">'+(d.suspicious?'⚠️ <b>Shak wala link!</b><br>'+d.warnings.join('<br>')+'<br><br>':'✅ Link theek lagta hai.<br><br>')
+ +'<b>Asli jagah:</b><br>'+d.final+'<br><br><b>Rasta:</b><br>'+d.chain.join('<br>⬇️<br>')+'</div>'}
+ catch(e){out.innerHTML='<div class="clip">❌ '+e.message+'</div>'}busy(b3,0,'Asli Link Dikhao')}
 </script></body></html>
