@@ -397,14 +397,13 @@ def invidious_fetch(url, d, height=1080, name="source", audio_only=False, sectio
                 except HTTPException:
                     # Stream URL may be bound to the WARP egress IP: fetch the
                     # section through the same proxy with yt-dlp, then merge.
-                    vp, ap = os.path.join(d, "tmp-v.mp4"), os.path.join(d, "tmp-a.m4a")
-                    for src_url, dst in ((video["url"], vp), (audio["url"], ap)):
-                        run(["yt-dlp", "--newline", "--proxy", "socks5://127.0.0.1:1080",
-                             "--download-sections", f"*{s}-{e}", "--force-keyframes-at-cuts",
-                             "-o", dst, src_url], timeout=300)
-                    run(["ffmpeg", "-y", "-i", vp, "-i", ap, "-c", "copy",
-                         "-movflags", "+faststart", out])
-                    os.remove(vp); os.remove(ap)
+                    # ffmpeg through WARP HTTP proxy (same egress IP the
+                    # stream URL was issued to)
+                    run(["ffmpeg", "-y", "-http_proxy", "http://127.0.0.1:8080",
+                         "-ss", str(s), "-to", str(e), "-i", video["url"],
+                         "-http_proxy", "http://127.0.0.1:8080",
+                         "-ss", str(s), "-to", str(e), "-i", audio["url"],
+                         "-c", "copy", "-movflags", "+faststart", out], timeout=300)
             else:
                 vp, ap = os.path.join(d, "tmp-v.mp4"), os.path.join(d, "tmp-a.m4a")
                 _safe_download(video["url"], vp, max_bytes=1_024_000_000)
@@ -458,7 +457,7 @@ def health():
         def ver(c):
             try: return subprocess.run(c, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0]
             except Exception: return None
-        _health_cache = {"ok": True, "version": "section5-warpfallback", "yt_dlp": ver(["yt-dlp", "--version"]),
+        _health_cache = {"ok": True, "version": "section6-httpproxy", "yt_dlp": ver(["yt-dlp", "--version"]),
                          "deno": ver(["deno", "--version"])}
     return _health_cache
 

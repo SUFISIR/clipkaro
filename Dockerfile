@@ -10,7 +10,7 @@ RUN curl -fsSL -o /usr/local/bin/wgcf https://github.com/ViRb3/wgcf/releases/dow
  && tar -xzf /tmp/wireproxy.tar.gz -C /usr/local/bin wireproxy && chmod +x /usr/local/bin/wireproxy && rm /tmp/wireproxy.tar.gz
 RUN set +e; cd /tmp; wgcf register --accept-tos && wgcf generate \
  && cp /tmp/wgcf-profile.conf /app-wireproxy.conf \
- && printf '\n[Socks5]\nBindAddress = 127.0.0.1:1080\n' >> /app-wireproxy.conf \
+ && printf '\n[Socks5]\nBindAddress = 127.0.0.1:1080\n\n[http]\nBindAddress = 127.0.0.1:8080\n' >> /app-wireproxy.conf \
  && echo "WARP profile ready" || echo "WARNING: WARP registration failed, direct chalega"
 WORKDIR /app
 COPY api/requirements.txt api/requirements.txt
