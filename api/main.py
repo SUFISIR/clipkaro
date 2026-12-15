@@ -409,9 +409,9 @@ def info(req: UrlReq):
 
 
 @app.get("/probe")
-def probe(url: str):
+def probe(url: str, client: str = "tv,android_vr,default"):
     """Debug: yt-dlp asal mein kya kehta hai (download nahi karta)."""
     r = subprocess.run(["yt-dlp", "-4", "--js-runtimes", "deno", "--simulate", "--no-playlist",
-                        "-f", "bv*[height<=1080]+ba/b", "--print", "%(title)s | %(format_id)s | %(height)sp",
+                        "--extractor-args", f"youtube:player_client={client}", "-f", "bv*[height<=1080]+ba/b", "--print", "%(title)s | %(format_id)s | %(height)sp",
                         clean_url(url)], capture_output=True, text=True, timeout=180)
     return {"rc": r.returncode, "out": r.stdout[-500:], "err": r.stderr[-1500:]}
